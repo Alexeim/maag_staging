@@ -78,7 +78,7 @@ const rows = items
       </p>
     </div>
     <a
-      href="/dashboard/first-person/create"
+      href={variant === "opinion" ? "/dashboard/first-person/create?variant=opinion" : "/dashboard/first-person/create"}
       class="px-4 py-2 rounded-lg border text-sm transition bg-primary text-primary-content border-primary"
     >
       Создать

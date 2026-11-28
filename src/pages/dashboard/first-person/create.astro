@@ -14,15 +14,22 @@ try {
   loadFailed = true;
 }
 
+// ?variant=opinion comes from the «Мнения» list: the editor starts on «Мнение».
+const initialVariant =
+  Astro.url.searchParams.get("variant") === "opinion" ? "opinion" : "first-person";
+const heading =
+  initialVariant === "opinion" ? "Создать «Мнение»" : "Создать материал «от первого лица»";
+
 const firstPersonCreatorState = JSON.stringify({
   categoryTags,
   parisDistrictOptions: parisDistrictTags,
   initialAuthors: authors,
   isEditMode: false,
+  initialVariant,
 });
 ---
 
-<DashboardLayout title="Создать материал «от первого лица»" active="create-first-person">
+<DashboardLayout title={heading} active="create-first-person">
   {loadFailed ? (
     <div class="bg-base-100 border border-base-300 rounded-xl p-6">
       <h2 class="text-xl font-semibold mb-2">Не удалось загрузить данные для редактирования</h2>
@@ -31,7 +38,7 @@ const firstPersonCreatorState = JSON.stringify({
     </div>
   ) : (
     <FirstPersonComposer
-      heading="Создать материал «от первого лица»"
+      heading={heading}
       submitLabel="Сохранить материал"
       firstPersonCreatorState={firstPersonCreatorState}
       cancelHref="/dashboard"

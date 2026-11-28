@@ -27,7 +27,12 @@ export default function firstPersonCreatorLogic(initialState = {}) {
     watchUnsavedChanges: false,
   });
 
-  const { isPreview = false } = initialState as { isPreview?: boolean };
+  // initialVariant: the create page passes "opinion" for ?variant=opinion
+  // (the «Мнения» list's "Создать"). Edit mode loads the variant from the document.
+  const { isPreview = false, initialVariant } = initialState as {
+    isPreview?: boolean;
+    initialVariant?: FirstPersonVariant;
+  };
 
   let unsavedGuard: UnsavedChangesGuard | null = null;
 
@@ -39,7 +44,7 @@ export default function firstPersonCreatorLogic(initialState = {}) {
     // them without extra wiring.
     article: {
       ...baseLogic.article,
-      variant: "first-person" as FirstPersonVariant,
+      variant: (initialVariant === "opinion" ? "opinion" : "first-person") as FirstPersonVariant,
     },
 
     // Widens previewAuthorDisplay beyond baseLogic's {name, avatarUrl} shape
