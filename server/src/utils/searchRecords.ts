@@ -1,3 +1,4 @@
+import { composeInterviewCardTitle } from './interviewCardTitle';
 import { extractSearchDocument, SEARCH_SOURCES, type SearchSource } from './searchCorpus';
 
 // Algolia Free ("Build") plan: 10 KB per record. The docs do not say whether
@@ -19,7 +20,8 @@ export interface SearchRecord {
   type: string;
   href: string;
   title: string;
-  // Only for type 'first-person': author name + stored title tail.
+  // Type 'first-person': author name + stored title tail. Interviews: the
+  // card headline (composeInterviewCardTitle), e.g. `Name: "quote"`.
   displayTitle?: string;
   // The public card cover; also set on restricted records.
   imageUrl?: string;
@@ -143,12 +145,22 @@ const cardFields = (
   extracted: { type: string; title: string },
   author: SearchRecordAuthor | null | undefined,
   warnings: string[],
+  access: SearchAccess,
 ): Pick<SearchRecord, 'displayTitle' | 'imageUrl'> => {
   const fields: Pick<SearchRecord, 'displayTitle' | 'imageUrl'> = {};
   if (extracted.type === 'first-person') {
     const authorName = authorDisplayName(author);
     if (!authorName) warnings.push('author name missing; displayTitle is the stored title tail');
     fields.displayTitle = composeFirstPersonTitle(authorName, extracted.title);
+  }
+  // Interviews show the same headline as their cards on the site. On a paid
+  // one, cardTitle and mainQuote are gated text and never reach the index:
+  // the headline is built from the open title and interviewee only.
+  if (collection === 'interviews') {
+    const headline = composeInterviewCardTitle(
+      access === 'restricted' ? { title: extracted.title, interviewee: data.interviewee } : data,
+    );
+    if (headline && headline !== extracted.title) fields.displayTitle = headline;
   }
   const imageUrl = cardImageUrl(collection, data, author);
   if (imageUrl) fields.imageUrl = imageUrl;
@@ -260,7 +272,7 @@ export const buildSearchRecords = ({
     type: extracted.type,
     href: extracted.href,
     title: extracted.title,
-    ...cardFields(collection, document, extracted, author, warnings),
+    ...cardFields(collection, document, extracted, author, warnings, access),
     tags: extracted.tags,
     access,
     ...(interviewee ? { interviewee } : {}),

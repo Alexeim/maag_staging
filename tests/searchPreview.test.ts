@@ -161,6 +161,12 @@ describe("getHitTitle", () => {
   it("keeps title for opinion even if displayTitle were present", () => {
     expect(getHitTitle({ ...base, type: "opinion", displayTitle: "ignored" })).toBe("о балете");
   });
+
+  it("uses an interview's card headline from displayTitle", () => {
+    expect(
+      getHitTitle({ ...base, type: "interview", displayTitle: 'Блек ле Ра: "Стрит-арт умер"' }),
+    ).toBe('Блек ле Ра: "Стрит-арт умер"');
+  });
 });
 
 describe("searchPreview loading state", () => {
@@ -404,5 +410,35 @@ describe("getHitTitleParts", () => {
     expect(getHitTitleParts({ objectID: "x#0", href: "/x", type: "article", title: "Опера" })).toEqual([
       { text: "Опера", highlighted: false },
     ]);
+  });
+
+  it("highlights the interviewee in an interview headline, the rest is plain", () => {
+    expect(
+      getHitTitleParts({
+        objectID: "x#0",
+        href: "/x",
+        type: "interview",
+        title: "Стрит-арт умер",
+        displayTitle: 'Блек ле Ра: "Стрит-арт умер"',
+        _highlightResult: { interviewee: { value: `Блек ле ${PRE}Ра${POST}`, matchLevel: "full" } },
+      }),
+    ).toEqual([
+      { text: "Блек ле ", highlighted: false },
+      { text: "Ра", highlighted: true },
+      { text: ': "Стрит-арт умер"', highlighted: false },
+    ]);
+  });
+
+  it("shows an interview headline as plain text when the name does not lead it", () => {
+    expect(
+      getHitTitleParts({
+        objectID: "x#0",
+        href: "/x",
+        type: "interview",
+        title: "Заголовок",
+        displayTitle: "Заголовок для карточки",
+        _highlightResult: { interviewee: { value: `${PRE}Герой${POST}`, matchLevel: "full" } },
+      }),
+    ).toEqual([{ text: "Заголовок для карточки", highlighted: false }]);
   });
 });

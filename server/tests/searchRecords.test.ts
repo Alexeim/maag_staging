@@ -148,8 +148,10 @@ describe('restricted (paid) materials', () => {
       expect(JSON.stringify(rest)).not.toMatch(/SECRET|https:/);
       const expectedKeys = ['access', 'chunkCount', 'chunkIndex', 'collection', 'href', 'imageUrl', 'objectID',
         'publicationId', 'sourceId', 'tags', 'title', 'type'];
-      if (collection === 'interviews') expectedKeys.push('interviewee');
+      // Built from the open title and interviewee only, never the gated quote or cardTitle.
+      if (collection === 'interviews') expectedKeys.push('interviewee', 'displayTitle');
       expect(Object.keys(records[0]).sort()).toEqual(expectedKeys.sort());
+      if (collection === 'interviews') expect(records[0].displayTitle).toBe('Герой: Открытый заголовок');
       expect(records[0]).toMatchObject({ access: 'restricted', title: 'Открытый заголовок', tags: ['театр'] });
       expect(utf8Bytes(records[0])).toBeLessThanOrEqual(LIMIT);
     },
@@ -281,5 +283,10 @@ describe('card fields: imageUrl and displayTitle', () => {
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ access: 'restricted', imageUrl: cover, interviewee: 'Герой' });
     expect(JSON.stringify(records)).not.toContain('SECRET');
+  });
+
+  test('an open interview shows its card headline: Name: "quote"', () => {
+    const { records } = card('interviews', { interviewee: 'Блек ле Ра', mainQuote: 'Стрит-арт умер' });
+    expect(records[0].displayTitle).toBe('Блек ле Ра: "Стрит-арт умер"');
   });
 });

@@ -15,7 +15,8 @@ export interface MaterialSearchHit {
   type: string;
   href: string;
   title: string;
-  // Only type "first-person" has it: author name + stored title tail.
+  // Type "first-person": author name + stored title tail. Type "interview":
+  // the card headline, e.g. `Name: "quote"` (composeInterviewCardTitle).
   displayTitle?: string;
   // Public cover URL (for first-person: main image, else author's portrait).
   imageUrl?: string;
@@ -30,6 +31,8 @@ export interface MaterialSearchHit {
   // Full title with matches between the same markers (attributesToHighlight).
   _highlightResult?: {
     title?: AlgoliaSnippet;
+    // Interviews only (attributesToHighlight includes it).
+    interviewee?: AlgoliaSnippet;
   };
 }
 

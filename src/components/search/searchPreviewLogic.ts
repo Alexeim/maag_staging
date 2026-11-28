@@ -40,10 +40,14 @@ export const getHitBadgeLabel = (hit: MaterialSearchHit): string =>
 // 300 ms still sent a request per letter at a slower (Cyrillic) typing pace.
 export const SEARCH_DEBOUNCE_MS = 400;
 
-// "От первого лица" shows the author's name + title tail (displayTitle);
-// every other type, «Мнение» included, shows its title as-is.
+// Types whose result row shows displayTitle instead of the stored title.
+const DISPLAY_TITLE_TYPES = new Set(["first-person", "interview"]);
+
+// "От первого лица" shows the author's name + title tail, an interview its
+// card headline (both in displayTitle); every other type, «Мнение» included,
+// shows its title as-is.
 export const getHitTitle = (hit: MaterialSearchHit): string =>
-  hit.type === "first-person" && hit.displayTitle ? hit.displayTitle : hit.title;
+  DISPLAY_TITLE_TYPES.has(hit.type) && hit.displayTitle ? hit.displayTitle : hit.title;
 
 // The index has no separate author field: for first-person, displayTitle is
 // composeFirstPersonTitle(name, title) = `${name} ${title}`, so the name is
@@ -58,10 +62,26 @@ export const getHitAuthorName = (hit: MaterialSearchHit): string => {
     : "";
 };
 
+// An interview's headline is `Name: …`, and the stored title it replaces is
+// what Algolia highlighted. The interviewee is highlighted too, so a match on
+// the name is marked; the rest of the headline is plain text.
+const getInterviewTitleParts = (hit: MaterialSearchHit, headline: string): HighlightPart[] => {
+  const nameHighlight = hit._highlightResult?.interviewee?.value;
+  if (nameHighlight) {
+    const nameParts = splitHighlight(nameHighlight);
+    const name = nameParts.map((part) => part.text).join("");
+    if (name && headline.startsWith(name)) {
+      return [...nameParts, { text: headline.slice(name.length), highlighted: false }];
+    }
+  }
+  return [{ text: headline, highlighted: false }];
+};
+
 // The title as highlight parts. Only `title` is highlighted by Algolia; for
 // first-person the author's name (not searchable) is prepended as plain text,
 // matching what getHitTitle shows.
 export const getHitTitleParts = (hit: MaterialSearchHit): HighlightPart[] => {
+  if (hit.type === "interview" && hit.displayTitle) return getInterviewTitleParts(hit, hit.displayTitle);
   const highlighted = hit._highlightResult?.title?.value;
   const parts = highlighted
     ? splitHighlight(highlighted)
