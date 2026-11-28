@@ -4,7 +4,7 @@ import CustomSelect from "@/components/dashboard/CustomSelect.astro";
 import MaterialPickerList from "@/components/dashboard/MaterialPickerList.astro";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
 // Shared type-badge metadata (label + colour classes), same source the /dashboard page uses.
-import { materialTypeBadge, type MaterialTypeBadge } from "@/lib/utils/dashboardMaterials";
+import { intervieweeMeta, materialTypeBadge, type MaterialTypeBadge } from "@/lib/utils/dashboardMaterials";
 import {
   articlesApi,
   editorialPlacementsApi,
@@ -1186,16 +1186,6 @@ const eventOptions = Array.from(contentTitleMaps.events.entries()).map(([id, tit
   createdAtMs: eventDatesMap.get(id)?.createdAtMs ?? null,
   publishedAtMs: eventDatesMap.get(id)?.publishedAtMs ?? null,
 }));
-
-// Some interview titles open with the interviewee's name, some don't. Show the
-// name as the grey line under the title only when the title lacks it, matched
-// by the last word: names like "Куратор Ален Куефф" or one with a stray Latin
-// letter would never match in full.
-const intervieweeMeta = (title: string, interviewee: string) => {
-  const name = interviewee.trim();
-  const surname = name.split(/\s+/).pop() ?? "";
-  return surname && !title.includes(surname) ? name : undefined;
-};
 
 const interviewOptions = Array.from(contentTitleMaps.interviews.entries()).map(([id, title]) => ({
   id,

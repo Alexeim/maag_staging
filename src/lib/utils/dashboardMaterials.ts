@@ -242,3 +242,13 @@ export const materialTypeBadge = (type: string): MaterialTypeBadge | undefined =
   const meta = MATERIAL_TYPES[type as DashboardMaterialType];
   return meta ? { text: meta.badge, class: meta.badgeClass } : undefined;
 };
+
+// Grey line under an interview's title in a select (CustomSelect `meta`).
+// Some titles open with the interviewee's name, some don't: return the name
+// only when the title lacks it, matched by the last word, since names like
+// "Куратор Ален Куефф" would never match in full.
+export const intervieweeMeta = (title: string, interviewee?: string | null): string | undefined => {
+  const name = interviewee?.trim() ?? "";
+  const surname = name.split(/\s+/).pop() ?? "";
+  return surname && !title.includes(surname) ? name : undefined;
+};

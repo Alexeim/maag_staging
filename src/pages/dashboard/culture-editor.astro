@@ -13,7 +13,7 @@ import {
   type CulturePagePlacementsResponse,
   type SectionPageHeroType,
 } from "@/lib/api/api";
-import { MATERIAL_TYPES, materialTypeBadge } from "@/lib/utils/dashboardMaterials";
+import { MATERIAL_TYPES, intervieweeMeta, materialTypeBadge } from "@/lib/utils/dashboardMaterials";
 
 const CONTENT_TYPE_LABELS: Record<SectionPageHeroType, string> = {
   article: "Статья",
@@ -92,7 +92,14 @@ const articleDisplayType = (a: { articleType?: string }) =>
     : { type: "article", typeLabel: CONTENT_TYPE_LABELS.article };
 
 const heroOptions: MaterialOption[] = [];
-const interviewOptions: Array<{ id: string; title: string; createdAtMs: number | null; publishedAtMs: number | null }> = [];
+const interviewOptions: Array<{
+  id: string;
+  title: string;
+  meta: string | undefined;
+  badge: ReturnType<typeof materialTypeBadge>;
+  createdAtMs: number | null;
+  publishedAtMs: number | null;
+}> = [];
 const sidebarOptions: MaterialOption[] = [];
 let secondaryOptions: MaterialOption[] = [];
 
@@ -206,7 +213,7 @@ try {
     if (!isPublishedItem(i)) return;
     if (!i.isHotContent) {
       heroOptions.push({ id: `interview:${i.id}`, title: i.title, type: "interview", typeLabel: CONTENT_TYPE_LABELS.interview, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
-      interviewOptions.push({ id: i.id, title: i.title, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
+      interviewOptions.push({ id: i.id, title: i.title, meta: intervieweeMeta(i.title, i.interviewee), badge: materialTypeBadge("interview"), createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
     }
     if (i.id !== featuredInterviewId) {
       sidebarOptions.push({ id: `interview:${i.id}`, title: i.title, type: "interview", typeLabel: CONTENT_TYPE_LABELS.interview, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
@@ -389,7 +396,7 @@ const heroSelectOptions = heroOptions.map((item) => ({
           </label>
         </div>
 
-        <div x-show="featuredInterviewMode === 'manual'" class="grid gap-2 max-w-sm">
+        <div x-show="featuredInterviewMode === 'manual'" class="grid gap-2 max-w-xl">
           <label for="culture-interview-select" class="text-sm font-medium">Выбери интервью</label>
           <CustomSelect
             id="culture-interview-select"
