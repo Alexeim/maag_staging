@@ -125,7 +125,7 @@ try {
         authorAvatar={author?.avatar}
         authorId={resolvedAuthorId}
         interviewee={interviewee}
-        mainQuote={mainQuote || ""}
+        headline={title?.trim() || mainQuote?.trim() || ""}
         createdAt={interview.publishedAt}
         imageUrl={imageUrl}
         imageAlt={imageCaption || title}

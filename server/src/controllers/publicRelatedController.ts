@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { getDb } from '../services/firebase';
 import { getCalendarToday } from '../utils/calendarDate';
 import { normalizeFirstPersonVariant } from '../utils/firstPersonVariant';
+import { composeInterviewCardTitle } from '../utils/interviewCardTitle';
 
 const db = getDb();
 
@@ -101,6 +102,8 @@ const CARD_FIELDS = [
   // First-person and opinion cards.
   'variant',
   'authorId',
+  // Interview cards (with mainQuote above).
+  'interviewee',
   // Events only.
   'startDate',
   'endDate',
@@ -176,6 +179,7 @@ const toCard = async (type: CardType, doc: Snapshot): Promise<Card> => {
   const data = doc.data() ?? {};
   let title = data.title;
   let imageUrl = toImageUrl(type, data);
+  if (type === 'interview') title = composeInterviewCardTitle(data);
   if (type === 'first-person' || type === 'opinion') {
     // Resolve the current variant so old links survive a variant switch.
     type = normalizeFirstPersonVariant(data.variant);

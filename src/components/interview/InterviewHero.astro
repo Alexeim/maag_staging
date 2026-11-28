@@ -12,7 +12,9 @@ interface Props {
   categoryHref?: string | null;
   title: string;
   interviewee: string;
-  mainQuote: string;
+  // The line under "Name:" — the page passes the title, or the main quote
+  // when the title is empty (cards do it the other way round).
+  headline: string;
   lead?: string;
   leadHtml?: string;
   authorName: string;
@@ -39,7 +41,7 @@ const {
   categoryHref = null,
   title,
   interviewee,
-  mainQuote,
+  headline,
   lead,
   leadHtml,
   authorName,
@@ -134,7 +136,7 @@ const isLongLead = richTextHtmlToText(resolvedLeadHtml).length > 320;
             isLongTitle ? "text-4xl lg:text-5xl" : "text-5xl lg:text-7xl",
           ]}
         >
-          "{mainQuote}"
+          "{headline}"
         </h2>
         {
           resolvedLeadHtml && (

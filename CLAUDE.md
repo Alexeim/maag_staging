@@ -73,6 +73,15 @@ Only things that are non-obvious or that I have already got wrong here.
   also when that block is on auto-latest (`buildCulturePagePayload`,
   `buildParisPagePayload`, `server/tests/sectionSidebarRail.test.ts`).
   Other types and the auto modes still need the flag.
+- **Interview headlines (2026-11-28).** Cards: `cardTitle` if filled, else
+  `Name: "mainQuote"`, else `Name: title` (no prefix when the title already
+  holds the surname) — `composeInterviewCardTitle`
+  (`server/src/utils/interviewCardTitle.ts`), applied server-side as the
+  card `title` in the landing, related and materials controllers. The
+  interview page header is the other way round: `Name:` + title, else the
+  quote (`InterviewHero` `headline`). The interview blocks on landing /
+  culture / paris still show interviewee + quote. Search results are not
+  covered (Algolia records keep the stored title).
 
 ## Two read models — this is the important one
 

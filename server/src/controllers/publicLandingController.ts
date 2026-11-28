@@ -3,6 +3,7 @@ import { getDb } from '../services/firebase';
 import { FR_COLLECTION } from '../services/articlesFr';
 import { getCalendarToday } from '../utils/calendarDate';
 import { normalizeFirstPersonVariant } from '../utils/firstPersonVariant';
+import { composeInterviewCardTitle } from '../utils/interviewCardTitle';
 
 type PageLocale = 'ru' | 'fr';
 interface PageContent {
@@ -172,7 +173,9 @@ const toLandingItem = (
     type,
     contentType: type,
     href: getHref(type, doc.id, data),
-    title: data.title ?? '',
+    // Interview cards read "Name: "quote"" (interviewCardTitle.ts); the
+    // interview blocks render interviewee + quote from their own fields.
+    title: type === 'interview' ? composeInterviewCardTitle(data) : data.title ?? '',
     lead: data.lead ?? '',
     // Rich-text subtitle, rendered only in the Paris page main article.
     subtitle: data.subtitle ?? '',

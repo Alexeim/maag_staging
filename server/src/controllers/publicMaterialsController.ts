@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { getDb } from '../services/firebase';
 import { normalizeFirstPersonVariant } from '../utils/firstPersonVariant';
+import { composeInterviewCardTitle } from '../utils/interviewCardTitle';
 
 const db = getDb();
 
@@ -171,11 +172,14 @@ const toMaterialItem = (
   type: MaterialContentType,
 ): MaterialItem => {
   const data = doc.data();
+  const storedTitle = typeof data.title === 'string' ? data.title : '';
+  // Interview rows read "Name: "quote"" (interviewCardTitle.ts).
+  const title = type === 'interview' ? composeInterviewCardTitle(data) : storedTitle;
   return {
     id: doc.id,
     contentType: type,
     href: getHref(type, doc.id, data),
-    title: typeof data.title === 'string' ? data.title : '',
+    title,
     imageUrl: getImageUrl(type, data),
     authorId: typeof data.authorId === 'string' ? data.authorId : null,
     authorName: '',
