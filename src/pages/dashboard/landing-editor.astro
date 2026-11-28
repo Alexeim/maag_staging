@@ -194,6 +194,7 @@ const contentTitleMaps = {
   events: new Map<string, string>(),
   interviews: new Map<string, string>(),
 };
+const intervieweeById = new Map<string, string>();
 const netlenkaOptionItems: Array<{
   id: string;
   title: string;
@@ -357,6 +358,7 @@ try {
     }
     if (isLandingPrimaryEligible(item)) {
       contentTitleMaps.interviews.set(item.id, item.title);
+      intervieweeById.set(item.id, item.interviewee ?? "");
     }
   });
   flippers.forEach((item) => {
@@ -1185,9 +1187,21 @@ const eventOptions = Array.from(contentTitleMaps.events.entries()).map(([id, tit
   publishedAtMs: eventDatesMap.get(id)?.publishedAtMs ?? null,
 }));
 
+// Some interview titles open with the interviewee's name, some don't. Show the
+// name as the grey line under the title only when the title lacks it, matched
+// by the last word: names like "Куратор Ален Куефф" or one with a stray Latin
+// letter would never match in full.
+const intervieweeMeta = (title: string, interviewee: string) => {
+  const name = interviewee.trim();
+  const surname = name.split(/\s+/).pop() ?? "";
+  return surname && !title.includes(surname) ? name : undefined;
+};
+
 const interviewOptions = Array.from(contentTitleMaps.interviews.entries()).map(([id, title]) => ({
   id,
   title,
+  meta: intervieweeMeta(title, intervieweeById.get(id) ?? ""),
+  badge: typeBadge("interview"),
   createdAtMs: contentDatesMap.get(`interview:${id}`)?.createdAtMs ?? null,
   publishedAtMs: contentDatesMap.get(`interview:${id}`)?.publishedAtMs ?? null,
 }));
@@ -1857,10 +1871,11 @@ const initialMainHeroState = (() => {
           </label>
         </div>
 
-        <div x-show="cultureInterviewMode === 'manual'" class="grid gap-2 max-w-sm">
+        <div x-show="cultureInterviewMode === 'manual'" class="grid gap-2 max-w-xl">
           <label for="interview-select" class="text-sm font-medium">Выбери интервью</label>
           <CustomSelect
             id="interview-select"
+            defaultSort="published"
             model="selectedInterviewId"
             itemsExpr={JSON.stringify(interviewOptions)}
             placeholder="— выбери интервью —"

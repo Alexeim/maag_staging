@@ -657,13 +657,15 @@ const selectSectionSidebarItems = async (
   candidates: any[],
   excludedIds: Set<string>,
   flag: 'isHotContent' | 'isNotebookContent' = 'isHotContent',
+  // Manual picks that may stay in the rail without the flag. Auto mode ignores it.
+  acceptsUnflagged: (item: any) => boolean = () => false,
 ) => {
   if (selection?.mode === 'manual') {
     const items = await fetchByTargets(
-    context,
+      context,
       Array.isArray(selection.items) ? selection.items : [],
     );
-    return items.filter((item: any) => item[flag]);
+    return items.filter((item: any) => item[flag] || acceptsUnflagged(item));
   }
 
   return candidates
@@ -741,6 +743,10 @@ const buildCulturePagePayload = async (context: PageContent) => {
     culturePagePlacements.sidebarRail,
     candidates,
     excludedIds,
+    'isHotContent',
+    // Owner's call (2026-11-28): any interview can be picked into "Самое
+    // читаемое" by hand, flag or not, except the one in the interview block.
+    (item: any) => item.contentType === 'interview' && item.id !== featuredInterview?.id,
   );
   const sidebarIds = new Set(editorialSidebarItems.map((item: any) => item.id));
   const cultureFeed = candidates.filter(

@@ -196,13 +196,19 @@ try {
       sidebarOptions.push({ id: `visual-story:${s.id}`, title: s.title, type: "visual-story", typeLabel: CONTENT_TYPE_LABELS["visual-story"], createdAtMs: toMs(s.createdAt), publishedAtMs: toMs(s.publishedAt) });
     });
 
+  // Any interview can go into "Самое читаемое", flag or not, except the one
+  // saved in the interview block; the backend drops that one too
+  // (buildCulturePagePayload), also when the block is on auto-latest.
+  const featuredInterviewId =
+    placements.featuredInterview?.mode === "manual" ? placements.featuredInterview.id : null;
+
   interviews.forEach((i) => {
     if (!isPublishedItem(i)) return;
     if (!i.isHotContent) {
       heroOptions.push({ id: `interview:${i.id}`, title: i.title, type: "interview", typeLabel: CONTENT_TYPE_LABELS.interview, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
       interviewOptions.push({ id: i.id, title: i.title, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
     }
-    if (i.isHotContent) {
+    if (i.id !== featuredInterviewId) {
       sidebarOptions.push({ id: `interview:${i.id}`, title: i.title, type: "interview", typeLabel: CONTENT_TYPE_LABELS.interview, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
     }
   });
@@ -518,7 +524,7 @@ const heroSelectOptions = heroOptions.map((item) => ({
 
         <div x-show="sidebarMode === 'manual'" class="grid gap-3">
           <p class="text-sm font-medium">
-            Выбери материалы с флагом «Самое читаемое». Выбранный последним встаёт первым — порядок виден в списке «Выбрано» и меняется стрелками.
+            Выбери материалы с флагом «Самое читаемое» или любое интервью, кроме стоящего в блоке «Интервью». Выбранный последним встаёт первым — порядок виден в списке «Выбрано» и меняется стрелками.
           </p>
           <MaterialPickerList
             options={sidebarOptions}
