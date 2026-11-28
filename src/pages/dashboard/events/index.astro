@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { eventsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 const formatRange = (start: Date | null, end: Date | null) => {
   if (!start) {
@@ -164,7 +164,7 @@ const decoratedEvents = events.map((event) => {
                     <DashboardListActions
                       viewHref={`/events/${eventItem.id}`}
                       editHref={`/dashboard/event/${eventItem.id}/edit`}
-                      deleteClick={`handleDeleteClick('${eventItem.id}', '${eventItem.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${eventItem.id}', '${escapeForJsSingleQuote(eventItem.title)}')`}
                     />
                   </tr>
                 );

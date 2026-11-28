@@ -3,6 +3,7 @@ import DashboardLayout from "@/Layouts/DashboardLayout.astro";
 import DashboardListActions from "@/components/dashboard/DashboardListActions.astro";
 import { authorsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
+import { escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let authors: Awaited<ReturnType<typeof authorsApi.list>> = [];
 try {
@@ -84,7 +85,7 @@ try {
                     <DashboardListActions
                       viewHref={`/author/${author.id}`}
                       editHref={`/dashboard/authors/${author.id}/edit`}
-                      deleteClick={`handleDeleteClick('${author.id}', '${fullName.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${author.id}', '${escapeForJsSingleQuote(fullName)}')`}
                     />
                   </tr>
                 );

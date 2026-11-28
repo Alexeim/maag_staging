@@ -216,6 +216,15 @@ export const normalizeDate = (value: unknown): Date | null => {
   return null;
 };
 
+/**
+ * Escapes text for a single-quoted JS string inside an inline handler, e.g.
+ * `handleDeleteClick('id', '${escapeForJsSingleQuote(title)}')` in the list
+ * pages. Backslashes first, then apostrophes: a title ending in "\" would
+ * otherwise escape the closing quote and break the expression.
+ */
+export const escapeForJsSingleQuote = (value: string): string =>
+  value.replaceAll("\\", String.raw`\\`).replaceAll("'", String.raw`\'`);
+
 export const formatDashboardDate = (value: unknown): string => {
   const date = normalizeDate(value);
   return date

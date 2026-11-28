@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { guidesApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let guidesRaw = [] as Awaited<ReturnType<typeof guidesApi.list>>;
 try {
@@ -134,7 +134,7 @@ const guides = guidesRaw.map((guide) => {
                     <DashboardListActions
                       viewHref={`/guide/${guide.id}`}
                       editHref={`/dashboard/guide/${guide.id}/edit`}
-                      deleteClick={`handleDeleteClick('${guide.id}', '${guide.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${guide.id}', '${escapeForJsSingleQuote(guide.title)}')`}
                     />
                   </tr>
                 );

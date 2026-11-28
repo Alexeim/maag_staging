@@ -4,10 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { articlesApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
-
-const escapeForJsSingleQuote = (value: string) =>
-  value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let articlesRaw = [] as Awaited<ReturnType<typeof articlesApi.list>>;
 try {

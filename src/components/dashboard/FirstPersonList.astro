@@ -12,7 +12,7 @@ import {
   type FirstPersonVariant,
 } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { MATERIAL_TYPES, normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { MATERIAL_TYPES, normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 import { composeFirstPersonTitle } from "@/lib/utils/firstPerson";
 
 interface Props {
@@ -126,7 +126,7 @@ const rows = items
                 <DashboardListActions
                   viewHref={materialType.viewHref?.(row.id)}
                   editHref={materialType.editHref(row.id)}
-                  deleteClick={`handleDeleteClick('${row.id}', '${row.rawTitle.replace(/'/g, "\\'")}')`}
+                  deleteClick={`handleDeleteClick('${row.id}', '${escapeForJsSingleQuote(row.rawTitle)}')`}
                 />
               </tr>
             ))}

@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { flippersApi } from "../../lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 const flippersRaw = await flippersApi.list();
 
@@ -75,7 +75,7 @@ const flippers = flippersRaw.map((flipper) => {
                   <DashboardListActions
                     viewHref={`/flippers/${flipper.id}`}
                     editHref={`/dashboard/flippers/edit/${flipper.id}`}
-                    deleteClick={`handleDeleteClick('${flipper.id}', '${flipper.title.replace(/'/g, "\\'")}')`}
+                    deleteClick={`handleDeleteClick('${flipper.id}', '${escapeForJsSingleQuote(flipper.title)}')`}
                   />
                 </tr>
               );

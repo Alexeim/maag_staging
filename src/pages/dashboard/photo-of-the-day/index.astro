@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { photosOfTheDayApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 const photosRaw = await photosOfTheDayApi.list();
 
@@ -101,7 +101,7 @@ const photos = photosRaw.map((photo) => {
                     <DashboardListActions
                       viewHref={`/photo-of-the-day/${photo.id}`}
                       editHref={`/dashboard/photo-of-the-day/${photo.id}/edit`}
-                      deleteClick={`handleDeleteClick('${photo.id}', '${photo.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${photo.id}', '${escapeForJsSingleQuote(photo.title)}')`}
                     />
                   </tr>
                 );

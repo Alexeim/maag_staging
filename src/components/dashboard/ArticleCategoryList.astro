@@ -3,7 +3,7 @@ import { articlesApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
 import DashboardListActions from "@/components/dashboard/DashboardListActions.astro";
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 interface Props {
   title: string;
@@ -48,9 +48,6 @@ const formatDashboardArticle = (
       : null,
   };
 };
-
-const escapeForJsSingleQuote = (value: string) =>
-  value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 let articlesRaw = [] as Awaited<ReturnType<typeof articlesApi.list>>;
 try {

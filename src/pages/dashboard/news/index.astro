@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { newsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let newsRaw = [] as Awaited<ReturnType<typeof newsApi.list>>;
 try {
@@ -118,7 +118,7 @@ const newsItems = newsRaw.map((article) => {
                     <DashboardListActions
                       viewHref={`/news/${article.id}`}
                       editHref={`/dashboard/news/${article.id}/edit`}
-                      deleteClick={`handleDeleteClick('${article.id}', '${article.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${article.id}', '${escapeForJsSingleQuote(article.title)}')`}
                     />
                   </tr>
                 );

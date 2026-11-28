@@ -5,7 +5,7 @@ import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro"
 import { interviewsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
 import { interviewHeaderLine } from "@/lib/utils/interviewHeader";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let interviewsRaw = [] as Awaited<ReturnType<typeof interviewsApi.list>>;
 try {
@@ -126,7 +126,7 @@ const interviews = interviewsRaw.map((interview) => {
                     <DashboardListActions
                       viewHref={`/interviews/${interview.id}`}
                       editHref={`/dashboard/interview/${interview.id}/edit`}
-                      deleteClick={`handleDeleteClick('${interview.id}', '${interview.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${interview.id}', '${escapeForJsSingleQuote(interview.title)}')`}
                     />
                   </tr>
                 );

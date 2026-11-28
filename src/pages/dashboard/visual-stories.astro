@@ -4,7 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { visualStoriesApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-import { normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { normalizeDate, escapeForJsSingleQuote } from "@/lib/utils/dashboardMaterials";
 
 let storiesRaw = [] as Awaited<ReturnType<typeof visualStoriesApi.list>>;
 try {
@@ -116,7 +116,7 @@ const stories = storiesRaw.map((story) => {
                     <DashboardListActions
                       viewHref={`/visual-story/${story.id}`}
                       editHref={`/dashboard/visual-story/${story.id}/edit`}
-                      deleteClick={`handleDeleteClick('${story.id}', '${story.title.replace(/'/g, "\\'")}')`}
+                      deleteClick={`handleDeleteClick('${story.id}', '${escapeForJsSingleQuote(story.title)}')`}
                     />
                   </tr>
                 );
