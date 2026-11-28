@@ -1,0 +1,142 @@
+---
+// One list for both variants of the firstPerson collection: the
+// /dashboard/first-person and /dashboard/opinion pages pass `variant`.
+// Modelled on src/pages/dashboard/interviews.astro.
+import DashboardListActions from "@/components/dashboard/DashboardListActions.astro";
+import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
+import {
+  authorsApi,
+  firstPersonApi,
+  type AuthorResponse,
+  type FirstPersonResponse,
+  type FirstPersonVariant,
+} from "@/lib/api/api";
+import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
+import { MATERIAL_TYPES, normalizeDate } from "@/lib/utils/dashboardMaterials";
+import { composeFirstPersonTitle } from "@/lib/utils/firstPerson";
+
+interface Props {
+  variant: FirstPersonVariant;
+}
+
+const { variant } = Astro.props;
+const materialType = MATERIAL_TYPES[variant];
+
+let items = [] as FirstPersonResponse[];
+let authors = [] as AuthorResponse[];
+try {
+  [items, authors] = await Promise.all([firstPersonApi.list(), authorsApi.list()]);
+} catch (error) {
+  console.error("Failed to load first-person materials", error);
+}
+
+const authorNames = new Map(
+  authors.map((author) => [author.id, `${author.firstName ?? ""} ${author.lastName ?? ""}`.trim()]),
+);
+
+// Documents saved before the variant switch have no `variant`: they are
+// "first-person" (same rule as firstPersonCreatorLogic and the backend).
+const variantOf = (item: FirstPersonResponse): FirstPersonVariant =>
+  item.variant === "opinion" ? "opinion" : "first-person";
+
+const formatDate = (value: unknown) =>
+  normalizeDate(value)?.toLocaleDateString("ru-RU", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }) ?? "—";
+
+const rows = items
+  .filter((item) => variantOf(item) === variant)
+  .map((item) => {
+    const authorName = authorNames.get(item.authorId) ?? "";
+    return {
+      id: item.id,
+      // "От первого лица" stores only the tail; the site prepends the
+      // author's name. «Мнение» shows its title as written.
+      displayTitle:
+        variant === "first-person"
+          ? composeFirstPersonTitle(authorName, item.title)
+          : (item.title ?? "").trim(),
+      rawTitle: item.title ?? "",
+      authorName: authorName || "—",
+      createdAtFormatted: formatDate(item.createdAt),
+      published: Boolean(item.published),
+    };
+  });
+---
+
+<div
+  class="bg-base-100 border border-base-300 rounded-xl p-6"
+  x-data={`$lazy('firstPersonList', { apiBaseUrl: '${PUBLIC_API_BASE_URL}' })`}
+>
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-xl font-semibold">{variant === "first-person" ? "От первого лица" : "Мнения"}</h2>
+      <p class="text-sm text-base-content/70 mt-1">
+        Управляй опубликованными и черновыми материалами.
+      </p>
+    </div>
+    <a
+      href="/dashboard/first-person/create"
+      class="px-4 py-2 rounded-lg border text-sm transition bg-primary text-primary-content border-primary"
+    >
+      Создать
+    </a>
+  </div>
+
+  {
+    rows.length > 0 ? (
+      <div class="relative overflow-x-auto shadow-md sm:rounded-lg">
+        <table class="w-full text-sm text-left rtl:text-right text-base-content">
+          <thead class="text-xs text-base-content/70 uppercase bg-base-200">
+            <tr>
+              <th scope="col" class="px-6 py-3">Заголовок</th>
+              <th scope="col" class="px-6 py-3">Автор</th>
+              <th scope="col" class="px-6 py-3 hidden md:table-cell">Создана</th>
+              <th scope="col" class="px-6 py-3 hidden md:flex md:items-center md:justify-center">
+                Опубликовано
+              </th>
+              <th scope="col" class="px-6 py-3">
+                <span class="sr-only">Действия</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr
+                class:list={[
+                  "bg-base-100 hover:bg-base-200/50",
+                  index !== rows.length - 1 && "border-b border-base-300",
+                ]}
+              >
+                <th scope="row" class="px-6 py-4 font-medium text-base-content whitespace-nowrap">
+                  <div class="font-semibold truncate max-w-2xl" title={row.displayTitle}>
+                    {row.displayTitle || "(без заголовка)"}
+                  </div>
+                  <div class="text-xs text-base-content/60 mt-1 truncate" title={row.id}>
+                    ID: {row.id}
+                  </div>
+                </th>
+                <td class="px-6 py-4 whitespace-nowrap">{row.authorName}</td>
+                <td class="px-6 py-4 hidden md:table-cell">{row.createdAtFormatted}</td>
+                <td class="px-6 py-4 hidden md:flex md:items-center md:justify-center">
+                  <PublishedIndicator published={row.published} />
+                </td>
+                <DashboardListActions
+                  viewHref={materialType.viewHref?.(row.id)}
+                  editHref={materialType.editHref(row.id)}
+                  deleteClick={`handleDeleteClick('${row.id}', '${row.rawTitle.replace(/'/g, "\\'")}')`}
+                />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <div class="p-8 text-center text-base-content/70">
+        <p>Пока нет материалов. Создай первый, чтобы начать.</p>
+      </div>
+    )
+  }
+</div>
