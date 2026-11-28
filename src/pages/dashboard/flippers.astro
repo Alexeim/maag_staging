@@ -96,7 +96,7 @@ const flippers = flippersRaw.map((flipper) => {
                   <DashboardListActions
                     viewHref={`/flippers/${flipper.id}`}
                     editHref={`/dashboard/flippers/edit/${flipper.id}`}
-                    deleteClick={`handleDeleteClick('${flipper.id}', '${flipper.title.replace(/'/g, "\'")}')`}
+                    deleteClick={`handleDeleteClick('${flipper.id}', '${flipper.title.replace(/'/g, "\\'")}')`}
                   />
                 </tr>
               );
