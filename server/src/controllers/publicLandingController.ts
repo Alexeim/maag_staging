@@ -830,6 +830,9 @@ const buildParisPagePayload = async (context: PageContent) => {
     notebookCandidates,
     excludedIds,
     'isNotebookContent',
+    // Same rule as the culture rail (2026-11-28): any interview can be picked
+    // into "Записная книжка" by hand, except the one in the interview block.
+    (item: any) => item.contentType === 'interview' && item.id !== interviewFeature?.id,
   );
   const sidebarIds = new Set(editorialSidebarItems.map((item: any) => item.id));
   const parisFeed = candidates.filter(

@@ -67,11 +67,12 @@ Only things that are non-obvious or that I have already got wrong here.
   file, and a module-level table would throw at load (TDZ).
 - The culture section hero (`cultureHero`) also accepts an **interview**;
   the Paris hero and both card blocks do not (`LandingCultureHeroType`).
-- Culture "Самое читаемое" in **manual** mode takes any interview without the
-  `isHotContent` flag (owner's call, 2026-11-28), except the one in the
-  culture interview block — also when that block is on auto-latest
-  (`buildCulturePagePayload`, `server/tests/cultureSidebarRail.test.ts`).
-  Other types and the auto-hot mode still need the flag.
+- Culture "Самое читаемое" and Paris "Записная книжка" in **manual** mode
+  take any interview without the flag (`isHotContent` / `isNotebookContent`;
+  owner's call, 2026-11-28), except the one in that page's interview block —
+  also when that block is on auto-latest (`buildCulturePagePayload`,
+  `buildParisPagePayload`, `server/tests/sectionSidebarRail.test.ts`).
+  Other types and the auto modes still need the flag.
 
 ## Two read models — this is the important one
 

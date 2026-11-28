@@ -27,18 +27,22 @@ const fake = vi.hoisted(() => {
   return { state, db };
 });
 vi.mock('../src/services/firebase', () => ({ getDb: () => fake.db }));
-import { getPublicCulture } from '../src/controllers/publicLandingController';
+import { getPublicCulture, getPublicParis } from '../src/controllers/publicLandingController';
 
-const callCulture = async (): Promise<Data> => {
+const callPage = async (
+  handler: (req: Request, res: Response) => Promise<void>,
+): Promise<Data> => {
   let result: Data = {};
   const response = {
     setHeader: vi.fn(),
     status: (code: number) => { expect(code).toBe(200); return response; },
     json: (payload: Data) => { result = payload; },
   };
-  await getPublicCulture({} as Request, response as unknown as Response);
+  await handler({} as Request, response as unknown as Response);
   return result;
 };
+const callCulture = () => callPage(getPublicCulture);
+const callParis = () => callPage(getPublicParis);
 
 const sidebarIds = (payload: Data) =>
   (payload.editorialSidebarItems as Array<{ id: string }>).map((item) => item.id);
@@ -75,6 +79,13 @@ beforeEach(() => {
         featuredInterview: { mode: 'manual', id: 'featuredInterview' },
         sidebarRail,
       },
+      parisPage: {
+        hero: null,
+        twoImageArticle: null,
+        secondaryStories: null,
+        interviewFeature: { mode: 'manual', id: 'featuredInterview' },
+        sidebarRail,
+      },
     },
   };
 });
@@ -93,5 +104,25 @@ test('the interview block on auto-latest is excluded from the rail too', async (
   const payload = await callCulture();
 
   expect((payload.featuredInterview as Data).id).toBe('featuredInterview');
+  expect(sidebarIds(payload)).toEqual(['plainInterview', 'hotArticle']);
+});
+
+test('a manual "Записная книжка" keeps any interview but the one in the interview block', async () => {
+  fake.state.store.articles.hotArticle = material({ category: 'paris', isNotebookContent: true });
+  fake.state.store.articles.plainArticle = material({ category: 'paris' });
+
+  const payload = await callParis();
+
+  expect((payload.interviewFeature as Data).id).toBe('featuredInterview');
+  expect(sidebarIds(payload)).toEqual(['plainInterview', 'hotArticle']);
+});
+
+test('the paris interview block on auto-latest is excluded from the rail too', async () => {
+  fake.state.store.articles.hotArticle = material({ category: 'paris', isNotebookContent: true });
+  fake.state.store.editorialPlacements.parisPage.interviewFeature = { mode: 'auto-latest' };
+
+  const payload = await callParis();
+
+  expect((payload.interviewFeature as Data).id).toBe('featuredInterview');
   expect(sidebarIds(payload)).toEqual(['plainInterview', 'hotArticle']);
 });

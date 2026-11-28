@@ -185,8 +185,13 @@ try {
       sidebarOptions.push({ id: `visual-story:${s.id}`, title: s.title, type: "visual-story", typeLabel: CONTENT_TYPE_LABELS["visual-story"], createdAtMs: toMs(s.createdAt), publishedAtMs: toMs(s.publishedAt) });
     });
 
+  // Any interview can go into "Записная книжка", flag or not, except the one
+  // saved in the interview block; the backend drops that one too
+  // (buildParisPagePayload), also when the block is on auto-latest.
+  const interviewFeatureId =
+    placements.interviewFeature?.mode === "manual" ? placements.interviewFeature.id : null;
   interviews
-    .filter((i) => isPublishedItem(i) && Boolean(i.isNotebookContent))
+    .filter((i) => isPublishedItem(i) && i.id !== interviewFeatureId)
     .forEach((i) => {
       sidebarOptions.push({ id: `interview:${i.id}`, title: i.title, type: "interview", typeLabel: CONTENT_TYPE_LABELS.interview, createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
     });
@@ -577,7 +582,7 @@ const heroSelectOptions = heroOptions.map((item) => ({
 
         <div x-show="sidebarMode === 'manual'" class="grid gap-3">
           <p class="text-sm font-medium">
-            Выбери материалы с флагом «Записная книжка». Выбранный последним встаёт первым — порядок виден в списке «Выбрано» и меняется стрелками.
+            Выбери материалы с флагом «Записная книжка» или любое интервью, кроме стоящего в блоке интервью. Выбранный последним встаёт первым — порядок виден в списке «Выбрано» и меняется стрелками.
           </p>
           <MaterialPickerList
             options={sidebarOptions}
