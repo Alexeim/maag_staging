@@ -115,19 +115,24 @@ const {
       </p>
     </div>
 
-    <div class="mt-4 flex items-center gap-3">
-      <input
-        id="interview-notebook-content-flag"
-        type="checkbox"
-        x-model="interview.isNotebookContent"
-        class="w-4 h-4 text-primary bg-base-200 border-base-300 rounded-sm focus:ring-primary focus:ring-2 cursor-pointer"
-      />
-      <label
-        for="interview-notebook-content-flag"
-        class="text-sm font-medium text-base-content cursor-pointer"
-      >
-        Добавить в «Записную книжку»
-      </label>
+    <div class="mt-4">
+      <div class="flex items-center gap-3">
+        <input
+          id="interview-notebook-content-flag"
+          type="checkbox"
+          x-model="interview.isNotebookContent"
+          class="w-4 h-4 text-primary bg-base-200 border-base-300 rounded-sm focus:ring-primary focus:ring-2 cursor-pointer"
+        />
+        <label
+          for="interview-notebook-content-flag"
+          class="text-sm font-medium text-base-content cursor-pointer"
+        >
+          Добавить в «Записную книжку»
+        </label>
+      </div>
+      <p class="text-xs text-base-content/60 mt-1 ml-7">
+        С этой галочкой интервью не покажется в блоке интервью на странице «Париж» — только в «Записной книжке».
+      </p>
     </div>
 
     <div class="mt-4">
