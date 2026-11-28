@@ -18,6 +18,10 @@ export interface DashboardMaterialRow {
   updatedAt: string | null; // ISO 8601
   startDate: string | null; // events only
   tags: string[];
+  // Interviews only: the overview page builds the row title from them the way
+  // the interview page header does (interviewHeaderLine on the frontend).
+  interviewee?: string;
+  mainQuote?: string;
 }
 
 export type DashboardMaterialType =
@@ -61,6 +65,9 @@ const SELECT_FIELDS = [
   'isNews',
   'startDate',
   'variant',
+  // Interviews: row title.
+  'interviewee',
+  'mainQuote',
 ] as const;
 
 interface SourceConfig {
@@ -160,6 +167,13 @@ const resolveBucket = (
   return 'none';
 };
 
+const interviewTitleFields = (
+  data: FirebaseFirestore.DocumentData,
+): Pick<DashboardMaterialRow, 'interviewee' | 'mainQuote'> => ({
+  interviewee: typeof data.interviewee === 'string' ? data.interviewee : '',
+  mainQuote: typeof data.mainQuote === 'string' ? data.mainQuote : '',
+});
+
 const buildRows = async (source: SourceConfig): Promise<DashboardMaterialRow[]> => {
   const snapshot = await db
     .collection(source.collection)
@@ -190,6 +204,7 @@ const buildRows = async (source: SourceConfig): Promise<DashboardMaterialRow[]> 
       tags: Array.isArray(data.tags)
         ? data.tags.map((tag: unknown) => String(tag)).filter(Boolean)
         : [],
+      ...(type === 'interview' ? interviewTitleFields(data) : {}),
     });
   });
 

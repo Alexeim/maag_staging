@@ -8,6 +8,7 @@ import {
   MATERIAL_TYPE_ORDER,
 } from "@/lib/utils/dashboardMaterials";
 import MaterialRowTemplate from "@/components/dashboard/MaterialRowTemplate.astro";
+import { interviewHeaderLine } from "@/lib/utils/interviewHeader";
 
 let counts = {
   total: 0,
@@ -24,7 +25,14 @@ try {
     sessionCookie: Astro.cookies.get("__session")?.value,
   });
   counts = overview.counts;
-  materials = overview.materials;
+  // An interview row reads like its page header on one line (title as written
+  // when it names the interviewee, else `Name: "title"`). The source fields
+  // stay on the server side: only the finished title reaches the page state.
+  materials = overview.materials.map(({ interviewee, mainQuote, ...row }) =>
+    row.type === "interview"
+      ? { ...row, title: interviewHeaderLine({ title: row.title, interviewee, mainQuote }) }
+      : row,
+  );
 } catch (error) {
   console.error("Failed to load dashboard overview", error);
   loadError = true;

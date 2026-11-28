@@ -1718,6 +1718,9 @@ export interface DashboardMaterialRow {
   updatedAt: string | null;
   startDate: string | null;
   tags: string[];
+  // Interviews only; DashboardOverview.astro turns them into the row title.
+  interviewee?: string;
+  mainQuote?: string;
 }
 
 export interface DashboardOverviewResponse {
