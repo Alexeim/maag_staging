@@ -4,27 +4,9 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { photosOfTheDayApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
+import { normalizeDate } from "@/lib/utils/dashboardMaterials";
 
 const photosRaw = await photosOfTheDayApi.list();
-
-const normalizeDate = (value: any) => {
-  if (!value) return null;
-  if (typeof value === "string") {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  if (typeof value === "object") {
-    if (typeof value.toDate === "function") return value.toDate();
-    const seconds =
-      "seconds" in value
-        ? value.seconds
-        : "_seconds" in value
-          ? value._seconds
-          : null;
-    if (seconds !== null) return new Date(seconds * 1000);
-  }
-  return null;
-};
 
 const photos = photosRaw.map((photo) => {
   const date = normalizeDate(photo.createdAt);

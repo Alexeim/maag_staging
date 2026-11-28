@@ -4,40 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { eventsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
-
-const normalizeDate = (value: unknown) => {
-  if (!value) {
-    return null;
-  }
-  if (value instanceof Date) {
-    return value;
-  }
-  if (typeof value === "string") {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  if (typeof value === "number") {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-  }
-  if (typeof value === "object") {
-    if (typeof (value as { toDate?: () => Date }).toDate === "function") {
-      const parsed = (value as { toDate: () => Date }).toDate();
-      return Number.isNaN(parsed.getTime()) ? null : parsed;
-    }
-    const seconds =
-      (value as { seconds?: number }).seconds ??
-      (value as { _seconds?: number })._seconds;
-    const nanoseconds =
-      (value as { nanoseconds?: number }).nanoseconds ??
-      (value as { _nanoseconds?: number })._nanoseconds ??
-      0;
-    if (typeof seconds === "number") {
-      return new Date(seconds * 1000 + nanoseconds / 1_000_000);
-    }
-  }
-  return null;
-};
+import { normalizeDate } from "@/lib/utils/dashboardMaterials";
 
 const formatRange = (start: Date | null, end: Date | null) => {
   if (!start) {
