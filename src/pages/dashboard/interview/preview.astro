@@ -52,10 +52,16 @@ import DashboardArticleBodyPreview from "@/components/dashboard/DashboardArticle
                 <p class="font-['Inter'] text-xs font-medium uppercase tracking-[0.25em] text-accent sm:text-sm">
                   Интервью
                 </p>
+                <!-- Same rule as InterviewHero on the site (interviewHeaderParts). -->
                 <h1
-                  class="mt-8 font-old_standard font-normal leading-[1.05] text-base-content text-4xl lg:text-5xl"
-                  x-text="interview.title"
+                  class="mt-8 font-old_standard font-semibold leading-[1.05] text-base-content text-4xl lg:text-5xl"
+                  x-text="getPreviewHeader().lead"
                 ></h1>
+                <h2
+                  x-show="getPreviewHeader().rest"
+                  class="font-old_standard font-normal italic leading-[1.05] text-base-content text-4xl lg:text-5xl"
+                  x-text="getPreviewHeader().rest"
+                ></h2>
                 <p
                   x-show="interview.lead"
                   x-text="interview.lead"

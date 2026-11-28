@@ -11,10 +11,10 @@ interface Props {
   category: string;
   categoryHref?: string | null;
   title: string;
-  interviewee: string;
-  // The line under "Name:" — the page passes the title, or the main quote
-  // when the title is empty (cards do it the other way round).
-  headline: string;
+  // Bold and italic header lines, from interviewHeaderParts()
+  // (src/lib/utils/interviewHeader.ts). An empty headerRest renders nothing.
+  headerLead: string;
+  headerRest: string;
   lead?: string;
   leadHtml?: string;
   authorName: string;
@@ -40,8 +40,8 @@ const {
   category,
   categoryHref = null,
   title,
-  interviewee,
-  headline,
+  headerLead,
+  headerRest,
   lead,
   leadHtml,
   authorName,
@@ -128,16 +128,20 @@ const isLongLead = richTextHtmlToText(resolvedLeadHtml).length > 320;
             isLongTitle ? "text-4xl lg:text-5xl" : "text-5xl lg:text-7xl",
           ]}
         >
-          {interviewee}:
+          {headerLead}
         </h1>
-        <h2
-          class:list={[
-            "font-old_standard font-normal italic leading-[1.05] text-base-content",
-            isLongTitle ? "text-4xl lg:text-5xl" : "text-5xl lg:text-7xl",
-          ]}
-        >
-          "{headline}"
-        </h2>
+        {
+          headerRest && (
+            <h2
+              class:list={[
+                "font-old_standard font-normal italic leading-[1.05] text-base-content",
+                isLongTitle ? "text-4xl lg:text-5xl" : "text-5xl lg:text-7xl",
+              ]}
+            >
+              {headerRest}
+            </h2>
+          )
+        }
         {
           resolvedLeadHtml && (
             <div

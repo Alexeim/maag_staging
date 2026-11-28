@@ -6,6 +6,7 @@ import {
   getInitialRichTextHtml,
   normalizeStoredRichTextHtml,
 } from "@/lib/utils/richText";
+import { interviewHeaderParts } from "@/lib/utils/interviewHeader";
 import {
   MATERIAL_LINK_TYPE_OPTIONS,
   RELATED_CONTENT_TYPE_OPTIONS,
@@ -456,6 +457,10 @@ export default function interviewCreatorLogic(initialState = {}) {
     getPreviewAuthorName() {
       const currentDisplay = this.getSelectedAuthorDisplay();
       return currentDisplay.name || this.previewAuthorDisplay.name || "Автор";
+    },
+    // The preview header, by the same rule as the public page (InterviewHero).
+    getPreviewHeader() {
+      return interviewHeaderParts(this.interview);
     },
     ensureSelectedAuthorPresent() {
       if (!this.selectedAuthorId) {

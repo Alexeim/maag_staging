@@ -77,11 +77,16 @@ Only things that are non-obvious or that I have already got wrong here.
   `Name: "mainQuote"`, else `Name: title` (no prefix when the title already
   holds the surname) — `composeInterviewCardTitle`
   (`server/src/utils/interviewCardTitle.ts`), applied server-side as the
-  card `title` in the landing, related and materials controllers. The
-  interview page header is the other way round: `Name:` + title, else the
-  quote (`InterviewHero` `headline`). The interview blocks on landing /
-  culture / paris still show interviewee + quote. Search results are not
-  covered (Algolia records keep the stored title).
+  card `title` in the landing, related and materials controllers, and as the
+  search record's `displayTitle` (`searchRecords.ts`; on a **paid** interview
+  only from the open title + interviewee — quote and cardTitle are gated
+  text and must never reach the index). The interview page header
+  (`interviewHeaderParts`, `src/lib/utils/interviewHeader.ts`, also used by
+  the dashboard preview): a title that already holds the interviewee's
+  surname is shown as written, split at its first colon (bold / italic);
+  otherwise `Name:` over the title; an empty title falls back to the quote.
+  The interview blocks on landing / culture / paris still show interviewee +
+  quote.
 
 ## Two read models — this is the important one
 

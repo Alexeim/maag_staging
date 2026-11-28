@@ -12,6 +12,7 @@ import type { ComponentProps } from "astro/types";
 import RegisteredArticleBody from "../../components/article/RegisteredArticleBody.astro";
 import RelatedMaterialsMarquee from "@/components/article/RelatedMaterialsMarquee.astro";
 import InterviewHero from "@/components/interview/InterviewHero.astro";
+import { interviewHeaderParts } from "@/lib/utils/interviewHeader";
 import { getKnownTagLabel } from "@/content/tags/tags";
 import picture1 from "@/assets/images/culture.jpg";
 import {
@@ -52,8 +53,6 @@ if (interview.published !== true && !isDraftPreview) {
   return Astro.rewrite("/404");
 }
 
-console.log("here --------------------->>>>>>>>>", Object.keys(interview));
-
 const {
   title,
   author,
@@ -66,6 +65,7 @@ const {
   lead,
   leadHtml,
 } = interview;
+const header = interviewHeaderParts({ title, interviewee, mainQuote });
 const authorName = author ? `${author.firstName} ${author.lastName}` : "MAAG";
 const resolvedAuthorId = author ? authorId : undefined;
 const firstBookmarkTag = normalizeTags(interview.tags)[0] ?? "";
@@ -124,8 +124,8 @@ try {
         authorName={authorName}
         authorAvatar={author?.avatar}
         authorId={resolvedAuthorId}
-        interviewee={interviewee}
-        headline={title?.trim() || mainQuote?.trim() || ""}
+        headerLead={header.lead}
+        headerRest={header.rest}
         createdAt={interview.publishedAt}
         imageUrl={imageUrl}
         imageAlt={imageCaption || title}
