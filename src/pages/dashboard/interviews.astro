@@ -4,6 +4,7 @@ import DashboardListActions from "@/components/dashboard/DashboardListActions.as
 import PublishedIndicator from "@/components/dashboard/PublishedIndicator.astro";
 import { interviewsApi } from "@/lib/api/api";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
+import { interviewHeaderLine } from "@/lib/utils/interviewHeader";
 
 const normalizeDate = (value: any) => {
   if (!value) return null;
@@ -52,6 +53,9 @@ const interviews = interviewsRaw.map((interview) => {
   const updatedAtDate = normalizeDate((interview as any).updatedAt);
   return {
     ...interview,
+    // What the reader sees in the page header, on one line: the title as
+    // written when it names the interviewee, else `Name: "title"`.
+    displayTitle: interviewHeaderLine(interview),
     createdAtFormatted: createdAtDate
       ? createdAtDate.toLocaleDateString("ru-RU", {
           year: "numeric",
@@ -128,10 +132,10 @@ const interviews = interviewsRaw.map((interview) => {
                       class="px-6 py-4 font-medium text-base-content whitespace-nowrap"
                     >
                       <div
-                        class="font-semibold truncate max-w-xs"
-                        title={interview.title}
+                        class="font-semibold truncate max-w-2xl"
+                        title={interview.displayTitle}
                       >
-                        {interview.title}
+                        {interview.displayTitle}
                       </div>
                       <div
                         class="text-xs text-base-content/60 mt-1 truncate"

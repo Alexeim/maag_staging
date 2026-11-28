@@ -41,8 +41,23 @@ export const interviewHeaderParts = ({
   const name = interviewee?.trim() ?? "";
   const surname = name.split(/\s+/).pop() ?? "";
 
-  if (!name || (storedTitle && storedTitle.includes(surname))) {
+  // With a name the surname is non-empty, so an empty title never matches.
+  if (!name || storedTitle.includes(surname)) {
     return splitAtFirstColon(headline);
   }
-  return { lead: `${name}:`, rest: headline ? `"${headline}"` : "" };
+  return { lead: `${name}:`, rest: quoted(headline) };
+};
+
+// Some titles are already typed in quotes ("…", «…»): wrapping them again
+// would print ""…"".
+const quoted = (text: string): string => {
+  if (!text) return "";
+  return /^["«„“].*["»“”]$/s.test(text) ? text : `"${text}"`;
+};
+
+// The header on one line, for lists: "Сюзанн Паже о Гюставе Файе: «…»" or
+// `Блек ле Ра: "Стрит-арт умер в 2000 году"`.
+export const interviewHeaderLine = (fields: InterviewHeaderFields): string => {
+  const { lead, rest } = interviewHeaderParts(fields);
+  return [lead, rest].filter(Boolean).join(" ");
 };
