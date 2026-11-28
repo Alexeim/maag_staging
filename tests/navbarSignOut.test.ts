@@ -17,7 +17,13 @@ test("sign-out clears the SSR cookie before navigating to the homepage", async (
   vi.stubGlobal("location", location);
 
   const signingOut = navbarLogic().handleSignOut();
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/session", { method: "DELETE" }));
+  // Content-Type is required by Astro's origin check (see handleSignOut).
+  await vi.waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith("/api/session", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
   expect(location.href).toBe("/culture");
   resolveDelete(new Response(null, { status: 200 }));
   await signingOut;
