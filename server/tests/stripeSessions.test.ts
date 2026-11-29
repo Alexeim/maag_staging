@@ -210,3 +210,39 @@ test('subscription update stores the period end from the subscription item', asy
     stripeCurrentPeriodEnd: 1_800_000_000,
   });
 });
+
+test('subscription deletion clears the subscription fields', async () => {
+  fake.state.users.u1 = {
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: 'sub_1',
+    stripePriceId: PRICE,
+    stripeSubscriptionStatus: 'active',
+    stripeCurrentPeriodEnd: 1_800_000_000,
+  };
+
+  const res = await call(stripeWebhook, {
+    headers: { 'stripe-signature': 'sig' },
+    body: { type: 'customer.subscription.deleted', data: { object: { customer: 'cus_1' } } },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users.u1).toEqual({
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: null,
+    stripePriceId: null,
+    stripeSubscriptionStatus: 'canceled',
+    stripeCurrentPeriodEnd: null,
+  });
+});
+
+test('subscription event for an unknown customer is 404', async () => {
+  const res = await call(stripeWebhook, {
+    headers: { 'stripe-signature': 'sig' },
+    body: {
+      type: 'customer.subscription.updated',
+      data: { object: { customer: 'cus_nobody', status: 'active', items: { data: [] } } },
+    },
+  });
+
+  expect(res.status).toBe(404);
+});

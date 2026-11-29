@@ -96,6 +96,127 @@ export const createPortalSession = async (req: Request, res: Response) => {
   }
 };
 
+// What a webhook handler reports back: nothing on success, or the HTTP status
+// and text to answer Stripe with (a non-2xx makes Stripe retry the event).
+type WebhookFailure = { status: number; message: string } | undefined;
+
+const fail = (status: number, message: string): WebhookFailure => {
+  console.error(message);
+  return { status, message };
+};
+
+const findUserByCustomerId = async (customerId: string) => {
+  const snapshot = await getDb()
+    .collection('users')
+    .where('stripeCustomerId', '==', customerId)
+    .limit(1)
+    .get();
+  return snapshot.empty ? undefined : snapshot.docs[0];
+};
+
+const handleCheckoutCompleted = async (session: Stripe.Checkout.Session): Promise<WebhookFailure> => {
+  const userId = session.metadata?.userId;
+  if (!userId) {
+    return fail(400, 'No userId found in checkout session metadata.');
+  }
+
+  const customerId = session.customer as string;
+  const subscriptionId = session.subscription as string;
+  if (!subscriptionId) {
+    return fail(400, 'No subscriptionId found in checkout session.');
+  }
+
+  try {
+    // Retrieve the full subscription object to get all details
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const item = subscription.items.data[0];
+
+    await getDb()
+      .collection('users')
+      .doc(userId)
+      .set(
+        {
+          stripeCustomerId: customerId,
+          stripeSubscriptionId: subscription.id,
+          stripePriceId: item.price.id,
+          stripeSubscriptionStatus: subscription.status,
+          stripeCurrentPeriodEnd: item?.current_period_end ?? null,
+        },
+        { merge: true },
+      );
+
+    console.log(`User ${userId} subscription data updated successfully.`);
+  } catch (error) {
+    console.error(`Error updating user ${userId} subscription:`, error);
+    return { status: 500, message: 'Error updating user subscription.' };
+  }
+};
+
+const handleSubscriptionUpdated = async (subscription: Stripe.Subscription): Promise<WebhookFailure> => {
+  const customerId = subscription.customer as string;
+
+  try {
+    const userDoc = await findUserByCustomerId(customerId);
+    if (!userDoc) {
+      return fail(404, `No user found with stripeCustomerId: ${customerId}`);
+    }
+
+    const item = subscription.items.data[0];
+    await userDoc.ref.update({
+      stripePriceId: item.price.id,
+      stripeSubscriptionStatus: subscription.status,
+      // Since API 2025-03-31.basil the period end lives on the item, not on
+      // the subscription; the top-level read was always undefined, and
+      // Firestore rejects undefined, so every renewal update failed.
+      stripeCurrentPeriodEnd: item?.current_period_end ?? null,
+    });
+
+    console.log(`User ${userDoc.id} subscription updated successfully.`);
+  } catch (error) {
+    console.error(`Error updating user with customerId ${customerId}:`, error);
+    return { status: 500, message: 'Error updating user subscription.' };
+  }
+};
+
+const handleSubscriptionDeleted = async (subscription: Stripe.Subscription): Promise<WebhookFailure> => {
+  const customerId = subscription.customer as string;
+  console.log(`Received 'customer.subscription.deleted' webhook for customerId: ${customerId}`);
+
+  try {
+    const userDoc = await findUserByCustomerId(customerId);
+    if (!userDoc) {
+      return fail(404, `No user found with stripeCustomerId: ${customerId}`);
+    }
+
+    // Clean up all subscription-related fields, not just the status
+    await userDoc.ref.update({
+      stripeSubscriptionStatus: 'canceled',
+      stripeSubscriptionId: null,
+      stripePriceId: null,
+      stripeCurrentPeriodEnd: null,
+    });
+
+    console.log(`User ${userDoc.id} subscription canceled and data cleaned.`);
+  } catch (error) {
+    console.error(`Error canceling subscription for customerId ${customerId}:`, error);
+    return { status: 500, message: 'Error canceling user subscription.' };
+  }
+};
+
+const handleEvent = (event: Stripe.Event): Promise<WebhookFailure> => {
+  switch (event.type) {
+    case 'checkout.session.completed':
+      return handleCheckoutCompleted(event.data.object);
+    case 'customer.subscription.updated':
+      return handleSubscriptionUpdated(event.data.object);
+    case 'customer.subscription.deleted':
+      return handleSubscriptionDeleted(event.data.object);
+    default:
+      console.log(`Unhandled event type ${event.type}`);
+      return Promise.resolve(undefined);
+  }
+};
+
 export const stripeWebhook = async (req: Request, res: Response) => {
   const sig = req.headers['stripe-signature'];
   let event: Stripe.Event;
@@ -107,120 +228,9 @@ export const stripeWebhook = async (req: Request, res: Response) => {
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  const db = getDb();
-
-  switch (event.type) {
-    case 'checkout.session.completed':
-      const session = event.data.object as Stripe.Checkout.Session;
-      const userId = session.metadata?.userId;
-
-      if (!userId) {
-        console.error('No userId found in checkout session metadata.');
-        return res.status(400).send('No userId found in checkout session metadata.');
-      }
-
-      const customerId = session.customer as string;
-      const subscriptionId = session.subscription as string;
-
-      if (!subscriptionId) {
-        console.error('No subscriptionId found in checkout session.');
-        return res.status(400).send('No subscriptionId found in checkout session.');
-      }
-
-      try {
-        // Retrieve the full subscription object to get all details
-        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-
-        const priceId = subscription.items.data[0].price.id;
-        
-        // This is the data we will write to Firestore
-        const subscriptionData = {
-          stripeCustomerId: customerId,
-          stripeSubscriptionId: subscription.id,
-          stripePriceId: priceId,
-          stripeSubscriptionStatus: subscription.status,
-          // FIX: Use a reliable path to the period end and provide a null fallback
-          stripeCurrentPeriodEnd: subscription.items.data[0]?.current_period_end ?? null,
-        };
-
-        // Write everything to the user's document in one go
-        await db.collection('users').doc(userId).set(subscriptionData, { merge: true });
-
-        console.log(`User ${userId} subscription data updated successfully.`);
-
-      } catch (error) {
-        console.error(`Error updating user ${userId} subscription:`, error);
-        return res.status(500).send('Error updating user subscription.');
-      }
-      break;
-
-    case 'customer.subscription.updated':
-      const subscriptionUpdated = event.data.object as Stripe.Subscription;
-      const customerIdUpdated = subscriptionUpdated.customer as string;
-
-      try {
-        const usersRef = db.collection('users');
-        const querySnapshot = await usersRef.where('stripeCustomerId', '==', customerIdUpdated).limit(1).get();
-
-        if (querySnapshot.empty) {
-          console.error(`No user found with stripeCustomerId: ${customerIdUpdated}`);
-          return res.status(404).send(`No user found with stripeCustomerId: ${customerIdUpdated}`);
-        }
-
-        const userDoc = querySnapshot.docs[0];
-        
-        const updateData = {
-            stripePriceId: subscriptionUpdated.items.data[0].price.id,
-            stripeSubscriptionStatus: subscriptionUpdated.status,
-            // Since API 2025-03-31.basil the period end lives on the item, not on
-            // the subscription; the top-level read was always undefined, and
-            // Firestore rejects undefined, so every renewal update failed.
-            stripeCurrentPeriodEnd: subscriptionUpdated.items.data[0]?.current_period_end ?? null,
-        };
-
-        await userDoc.ref.update(updateData);
-
-        console.log(`User ${userDoc.id} subscription updated successfully.`);
-      } catch (error) {
-        console.error(`Error updating user with customerId ${customerIdUpdated}:`, error);
-        return res.status(500).send('Error updating user subscription.');
-      }
-      break;
-
-    case 'customer.subscription.deleted':
-      const subscriptionDeleted = event.data.object as Stripe.Subscription;
-      const customerIdDeleted = subscriptionDeleted.customer as string;
-      
-      console.log(`Received 'customer.subscription.deleted' webhook for customerId: ${customerIdDeleted}`);
-
-      try {
-        const usersRef = db.collection('users');
-        const querySnapshot = await usersRef.where('stripeCustomerId', '==', customerIdDeleted).limit(1).get();
-
-        if (querySnapshot.empty) {
-          console.error(`No user found with stripeCustomerId: ${customerIdDeleted}`);
-          return res.status(404).send(`No user found with stripeCustomerId: ${customerIdDeleted}`);
-        }
-
-        const userDoc = querySnapshot.docs[0];
-
-        // Clean up all subscription-related fields, not just the status
-        await userDoc.ref.update({
-          stripeSubscriptionStatus: 'canceled',
-          stripeSubscriptionId: null,
-          stripePriceId: null,
-          stripeCurrentPeriodEnd: null,
-        });
-
-        console.log(`User ${userDoc.id} subscription canceled and data cleaned.`);
-      } catch (error) {
-        console.error(`Error canceling subscription for customerId ${customerIdDeleted}:`, error);
-        return res.status(500).send('Error canceling user subscription.');
-      }
-      break;
-
-    default:
-      console.log(`Unhandled event type ${event.type}`);
+  const failure = await handleEvent(event);
+  if (failure) {
+    return res.status(failure.status).send(failure.message);
   }
 
   res.status(200).json({ received: true });
