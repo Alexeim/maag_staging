@@ -717,6 +717,7 @@ Dependencies:
 8. ✅ Закрыть Stripe `create-portal-session` / `create-checkout-session` (IDOR по `customerId` / `userId` из тела) — 2026-11-29, `server/tests/stripeSessions.test.ts`.
 9. ✅ Закрыть `GET /api/dashboard/overview` (`requireAdmin`, Bearer или `X-Session-Cookie`) — `17f55466`.
 10. ⬜ Вытащить Firestore/Storage rules в репо; проверить, что запись в Storage не `auth != null`, а admin-only; решить по открытому листингу.
+    Firestore — ✅ 2026-11-29: правила в репо (`firestore.rules`, путь в `firebase.json`), опубликован deny-all для клиентов, ruleset `8d5fe8d9-f2a1-40b7-974f-15ab11185567` (см. аудит 4.13). Storage — ⬜ отдельной задачей.
 11. ⬜ Решить `/calendar`, `/paris` — закрытые членам или публичные.
 12. ✅ Починить `articlesApi.del` → `delete` в `src/components/article/creatorLogic.ts` — `620460e4`.
 12. ⬜ Обновить backend `sharp`.

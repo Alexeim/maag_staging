@@ -18,5 +18,8 @@
         }
       }
     ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
   }
 }
