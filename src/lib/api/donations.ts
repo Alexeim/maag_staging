@@ -16,6 +16,19 @@ export const createOneOffDonationCheckout = (amountEuros: number) =>
     body: { amount: amountEuros },
   });
 
+export interface DonationPaymentIntentResponse {
+  clientSecret: string;
+}
+
+// One-off through a wallet (Apple Pay / Google Pay) in our page: the server
+// creates a PaymentIntent for the amount and returns only its client secret,
+// which Stripe.js confirms. Called once per wallet confirmation.
+export const createDonationPaymentIntent = (amountEuros: number) =>
+  request<DonationPaymentIntentResponse>("/stripe/donations/payment-intent", {
+    method: "POST",
+    body: { amount: amountEuros },
+  });
+
 // Monthly: the fixed 9 EUR price is chosen by the server; no body is needed.
 export const createMonthlyDonationCheckout = () =>
   request<DonationCheckoutResponse>("/stripe/donations/monthly-checkout", {

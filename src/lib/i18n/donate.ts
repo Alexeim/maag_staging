@@ -9,6 +9,9 @@ export interface DonateErrorText {
   tooManyRequests: string;
   offline: string;
   generic: string;
+  // The connection dropped while a wallet payment was being confirmed: it may
+  // or may not have gone through, so the page does not offer to pay again.
+  outcomeUnknown: string;
 }
 
 export interface DonateText {
@@ -22,6 +25,8 @@ export interface DonateText {
   customAmount: string;
   customAmountLabel: string;
   payByCard: string;
+  // Between the wallet buttons (Apple Pay / Google Pay) and the card button.
+  walletsOr: string;
   opening: string;
   monthlyHeading: string;
   monthlyLine: (euros: number) => string;
@@ -48,6 +53,7 @@ const RU: DonateText = {
   customAmount: "Своя сумма",
   customAmountLabel: "Сумма, € (от 1 до 1000)",
   payByCard: "Поддержать картой",
+  walletsOr: "или",
   opening: "Открываем оплату…",
   monthlyHeading: "Ежемесячно",
   monthlyLine: (euros) => `${euros} € в месяц. Отменить можно в любой момент.`,
@@ -59,6 +65,8 @@ const RU: DonateText = {
     tooManyRequests: "Слишком много попыток подряд. Попробуйте через несколько минут.",
     offline: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
     generic: "Не удалось открыть страницу оплаты. Попробуйте ещё раз.",
+    outcomeUnknown:
+      "Связь прервалась во время оплаты, и мы не знаем, прошёл ли платёж. Прежде чем платить снова, проверьте почту и банковскую выписку.",
   },
   thanks: {
     title: "Спасибо за поддержку",

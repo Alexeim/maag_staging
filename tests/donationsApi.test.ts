@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setAuthTokenProvider } from "@/lib/api/api";
-import { createMonthlyDonationCheckout, createOneOffDonationCheckout } from "@/lib/api/donations";
+import {
+  createDonationPaymentIntent,
+  createMonthlyDonationCheckout,
+  createOneOffDonationCheckout,
+} from "@/lib/api/donations";
 import { PUBLIC_API_BASE_URL } from "@/lib/utils/constants";
 
 // fetch is replaced: these tests check what the page sends to the API.
@@ -65,4 +69,21 @@ it("an API error surfaces as ApiError with the HTTP status", async () => {
   );
 
   await expect(createMonthlyDonationCheckout()).rejects.toMatchObject({ name: "ApiError", status: 429 });
+});
+
+it("wallet: POSTs the amount to /stripe/donations/payment-intent", async () => {
+  fetchMock.mockResolvedValue(
+    new Response(JSON.stringify({ clientSecret: "pi_fake_secret_x" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+
+  const result = await createDonationPaymentIntent(37);
+
+  const { url, init } = sent();
+  expect(url).toBe(new URL("/stripe/donations/payment-intent", PUBLIC_API_BASE_URL).toString());
+  expect(init.method).toBe("POST");
+  expect(JSON.parse(init.body as string)).toEqual({ amount: 37 });
+  expect(result).toEqual({ clientSecret: "pi_fake_secret_x" });
 });
