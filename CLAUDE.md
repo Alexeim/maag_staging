@@ -88,6 +88,25 @@ Only things that are non-obvious or that I have already got wrong here.
   The interview blocks on landing / culture / paris still show interviewee +
   quote.
 
+## Stripe (2026-11-29)
+
+- `server/src/controllers/stripeController.ts`, routes under `/stripe`.
+  Session routes sit behind `requireAuth` and take the user **only from the
+  token**: checkout puts the token uid in `metadata.userId` (a different body
+  `userId` → 403), portal reads `stripeCustomerId` from `users/{uid}`. Never
+  take a user, customer or amount from the request body.
+- Prices are whitelisted in `SUBSCRIPTION_PRICE_IDS`; anything else → 400.
+- API `2025-08-27.basil`: `current_period_end` lives on the subscription
+  **item** (`items.data[0]`), not on the subscription. Reading it from the
+  subscription gives `undefined`, and Firestore rejects `undefined` — that
+  broke every renewal until `8b9bb788`.
+- The webhook is one handler per event (`handleEvent`). The
+  `checkout.session.completed` handler assumes a **subscription**: a session
+  without `metadata.userId` or `subscription` is answered 400, which makes
+  Stripe retry. Any other checkout (e.g. a one-off payment) needs its own
+  branch before it goes live.
+- Tests: `server/tests/stripeSessions.test.ts` (Stripe and Firestore mocked).
+
 ## Two read models — this is the important one
 
 - `server/src/routes/publicRoutes.ts` → `publicMaterialsController.ts`,
