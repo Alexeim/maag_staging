@@ -103,22 +103,43 @@ export const createPortalSession = async (req: Request, res: Response) => {
   }
 };
 
-// --- One-off donations -----------------------------------------------------
+// --- Donations -------------------------------------------------------------
 // Anyone may donate (optionalAuth): when the caller is signed in, the uid comes
-// from the verified token only. The body is read for `amount` and nothing else.
-// Every donation PaymentIntent carries { kind: 'donation' }: the webhook uses it
-// to tell donations from content subscriptions and from unrelated sales.
+// from the verified token only. One-off routes read `amount` from the body and
+// nothing else; the monthly route reads nothing from it.
+// Donation objects carry metadata { kind: 'donation', interval, productId,
+// userId? }, so a donation can be told apart from a content subscription and
+// from unrelated sales on the account. Which object is marked:
+//   - wallets (payment-intent):  the PaymentIntent itself;
+//   - one-off card (checkout):   the PaymentIntent Checkout creates
+//                                (payment_intent_data.metadata), not the Session;
+//   - monthly (monthly-checkout): the Session and the Subscription
+//                                (metadata + subscription_data.metadata).
+// The webhook already uses the Session / Subscription marker to leave
+// users/{uid} alone. Recording donations (payment_intent.succeeded for one-off,
+// invoice.paid for monthly) is NOT implemented yet.
+
+// The fixed 9 EUR / month donation price (live, product STRIPE_DONATION_PRODUCT_ID).
+// Chosen by the server, never by the client. Deliberately not in
+// SUBSCRIPTION_PRICE_IDS: that list grants access to content, a donation does not.
+export const DONATION_MONTHLY_PRICE_ID = 'price_1UgvPLEwateqTjmm96jqsEJl';
+
+type DonationInterval = 'one_off' | 'monthly';
 
 type DonationMetadata = {
   kind: 'donation';
-  interval: 'one_off';
+  interval: DonationInterval;
   productId: string;
   userId?: string;
 };
 
-const donationMetadata = (productId: string, uid: string | undefined): DonationMetadata => ({
+const donationMetadata = (
+  interval: DonationInterval,
+  productId: string,
+  uid: string | undefined,
+): DonationMetadata => ({
   kind: 'donation',
-  interval: 'one_off',
+  interval,
   productId,
   ...(uid ? { userId: uid } : {}),
 });
@@ -146,7 +167,7 @@ export const createDonationPaymentIntent = async (req: Request, res: Response) =
       amount: eurosToCents(euros),
       currency: DONATION_CURRENCY,
       automatic_payment_methods: { enabled: true },
-      metadata: donationMetadata(productId, getCallerUid(req)),
+      metadata: donationMetadata('one_off', productId, getCallerUid(req)),
     });
 
     res.status(200).json({ clientSecret: paymentIntent.client_secret });
@@ -157,6 +178,7 @@ export const createDonationPaymentIntent = async (req: Request, res: Response) =
 };
 
 // Card: hosted Stripe Checkout, so a card number is never typed on our site.
+// The marker goes on the PaymentIntent this Checkout creates, not on the Session.
 export const createDonationCheckout = async (req: Request, res: Response) => {
   const euros = parseDonationAmountEuros(req.body?.amount);
   if (euros === null) {
@@ -186,9 +208,9 @@ export const createDonationCheckout = async (req: Request, res: Response) => {
           },
         },
       ],
-      // The webhook records one-off donations from payment_intent.succeeded,
-      // so the marker goes on the PaymentIntent Checkout creates.
-      payment_intent_data: { metadata: donationMetadata(productId, getCallerUid(req)) },
+      // Marks the PaymentIntent, where a future payment_intent.succeeded
+      // handler can recognise the donation (recording is not implemented yet).
+      payment_intent_data: { metadata: donationMetadata('one_off', productId, getCallerUid(req)) },
       success_url: `${YOUR_DOMAIN}/donate/thanks`,
       cancel_url: `${YOUR_DOMAIN}/donate`,
     });
@@ -196,6 +218,42 @@ export const createDonationCheckout = async (req: Request, res: Response) => {
     res.status(200).json({ url: session.url });
   } catch (error) {
     console.error('Error creating donation checkout session:', error);
+    res.status(500).json({ error: 'Failed to create checkout session' });
+  }
+};
+
+// Monthly 9 EUR donation: hosted Stripe Checkout in subscription mode. The
+// body is not read at all, so a client-sent amount, priceId, quantity or
+// userId cannot change what is charged or who it is attributed to.
+// The same metadata goes on the Session and on the Subscription. The webhook
+// already recognises both markers and ignores this Session's
+// checkout.session.completed and the Subscription's updated / deleted events,
+// so a donation never reaches the users/{uid} content-subscription fields.
+// Recording each payment from invoice.paid is not implemented yet.
+export const createDonationMonthlyCheckout = async (req: Request, res: Response) => {
+  const productId = getDonationProductId();
+  if (!productId) {
+    console.error('STRIPE_DONATION_PRODUCT_ID is not set.');
+    return res.status(500).json({ error: 'Donations are not configured' });
+  }
+
+  const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
+  const metadata = donationMetadata('monthly', productId, getCallerUid(req));
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      locale: 'ru',
+      line_items: [{ price: DONATION_MONTHLY_PRICE_ID, quantity: 1 }],
+      metadata,
+      subscription_data: { metadata },
+      success_url: `${YOUR_DOMAIN}/donate/thanks`,
+      cancel_url: `${YOUR_DOMAIN}/donate`,
+    });
+
+    res.status(200).json({ url: session.url });
+  } catch (error) {
+    console.error('Error creating monthly donation checkout session:', error);
     res.status(500).json({ error: 'Failed to create checkout session' });
   }
 };

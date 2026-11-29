@@ -1,5 +1,5 @@
-// One-off donation routes, through the real router: rate limit → optionalAuth →
-// controller. Only Stripe and Firebase are mocked.
+// Donation routes (one-off and monthly), through the real router:
+// rate limit → optionalAuth → controller. Only Stripe and Firebase are mocked.
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
@@ -75,16 +75,22 @@ const nextIp = () => `203.0.113.${++ipCounter}`;
 
 const post = async (
   path: string,
-  { body, token, forwardedFor }: { body?: unknown; token?: string; forwardedFor: string },
+  {
+    body,
+    token,
+    forwardedFor,
+    noBody = false,
+  }: { body?: unknown; token?: string; forwardedFor: string; noBody?: boolean },
 ) => {
+  // noBody: no body and no Content-Type at all, as a bare fetch would send.
   const response = await fetch(`${baseUrl}/stripe/donations/${path}`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      ...(noBody ? {} : { 'Content-Type': 'application/json' }),
       'X-Forwarded-For': forwardedFor,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(body ?? {}),
+    ...(noBody ? {} : { body: JSON.stringify(body ?? {}) }),
   });
   return { status: response.status, body: await response.json() };
 };
@@ -177,18 +183,67 @@ test('checkout: a userId in the body is ignored', async () => {
   expect(params.payment_intent_data.metadata).not.toHaveProperty('userId');
 });
 
+// --- Monthly checkout (9 EUR / month, hosted) ---------------------------
+
+const MONTHLY_PRICE = 'price_1UgvPLEwateqTjmm96jqsEJl';
+
+const monthlyParams = (metadata: Record<string, string>) => ({
+  mode: 'subscription',
+  locale: 'ru',
+  line_items: [{ price: MONTHLY_PRICE, quantity: 1 }],
+  metadata,
+  subscription_data: { metadata },
+  success_url: 'https://maag.test/donate/thanks',
+  cancel_url: 'https://maag.test/donate',
+});
+
+test('monthly: an anonymous request with no body at all gets a hosted subscription checkout', async () => {
+  const res = await post('monthly-checkout', { noBody: true, forwardedFor: nextIp() });
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ url: 'https://checkout.stripe.test/cs_1' });
+  // Exact parameters: no payment_intent_data, no submit_type, server-chosen price.
+  expect(fake.checkoutCreate).toHaveBeenCalledWith(
+    monthlyParams({ kind: 'donation', interval: 'monthly', productId: PRODUCT }),
+  );
+});
+
+test('monthly: a signed-in donor gets the uid from the token on both metadata copies', async () => {
+  await post('monthly-checkout', { noBody: true, token: 'valid:u1', forwardedFor: nextIp() });
+
+  expect(fake.checkoutCreate).toHaveBeenCalledWith(
+    monthlyParams({ kind: 'donation', interval: 'monthly', productId: PRODUCT, userId: 'u1' }),
+  );
+});
+
+test('monthly: priceId, amount, quantity and userId from the client change nothing', async () => {
+  const hostile = { priceId: 'price_cheap', amount: 1, quantity: 100, userId: 'victim' };
+
+  await post('monthly-checkout', { body: hostile, forwardedFor: nextIp() });
+  await post('monthly-checkout', { body: hostile, token: 'valid:u1', forwardedFor: nextIp() });
+
+  const [anonymous, signedIn] = fake.checkoutCreate.mock.calls.map((call) => call[0]);
+  expect(anonymous).toEqual(monthlyParams({ kind: 'donation', interval: 'monthly', productId: PRODUCT }));
+  expect(signedIn).toEqual(
+    monthlyParams({ kind: 'donation', interval: 'monthly', productId: PRODUCT, userId: 'u1' }),
+  );
+});
+
 // --- Rate limit ----------------------------------------------------------
 
-test('the 6th request from one IP within 10 minutes gets 429, across both routes', async () => {
+test('the 6th request from one IP within 10 minutes gets 429, across all three routes', async () => {
   const ip = nextIp();
   const statuses: number[] = [];
-  for (const route of ['payment-intent', 'checkout', 'payment-intent', 'checkout', 'payment-intent', 'checkout']) {
-    statuses.push((await post(route, { body: { amount: 5 }, forwardedFor: ip })).status);
+  const routes = ['payment-intent', 'checkout', 'monthly-checkout'];
+  for (let i = 0; i < 6; i += 1) {
+    statuses.push((await post(routes[i % 3], { body: { amount: 5 }, forwardedFor: ip })).status);
   }
 
   expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-  expect(fake.paymentIntentsCreate).toHaveBeenCalledTimes(3);
-  expect(fake.checkoutCreate).toHaveBeenCalledTimes(2);
+  // Requests 1-5 reached Stripe: two payment intents, three checkouts
+  // (one-off, monthly, one-off); the 6th (monthly) never did.
+  expect(fake.paymentIntentsCreate).toHaveBeenCalledTimes(2);
+  expect(fake.checkoutCreate).toHaveBeenCalledTimes(3);
 });
 
 test('another IP is not affected', async () => {
