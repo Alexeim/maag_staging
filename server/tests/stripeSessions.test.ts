@@ -29,6 +29,11 @@ const fake = vi.hoisted(() => {
           const data = name === 'users' ? state.users[id] : undefined;
           return { exists: data !== undefined, data: () => data, id };
         },
+        set: async (data: Record<string, unknown>, options?: { merge?: boolean }) => {
+          const bad = Object.keys(data).find((key) => data[key] === undefined);
+          if (bad) throw new Error(`Cannot use "undefined" as a Firestore value (field "${bad}")`);
+          state.users[id] = options?.merge ? { ...state.users[id], ...data } : data;
+        },
       }),
       where: (field: string, _op: '==', value: unknown) => ({
         limit: () => ({
@@ -50,7 +55,8 @@ const fake = vi.hoisted(() => {
   const portalCreate = vi.fn(async (_params: Record<string, unknown>) => ({ url: 'https://portal.test/session' }));
   // The test passes the event itself as the request body.
   const constructEvent = vi.fn((body: unknown) => body);
-  return { state, db, checkoutCreate, portalCreate, constructEvent };
+  const subscriptionsRetrieve = vi.fn(async (_id: string): Promise<Record<string, unknown>> => ({}));
+  return { state, db, checkoutCreate, portalCreate, constructEvent, subscriptionsRetrieve };
 });
 
 vi.mock('../src/services/firebase', () => ({
@@ -62,6 +68,7 @@ vi.mock('stripe', () => ({
     checkout = { sessions: { create: fake.checkoutCreate } };
     billingPortal = { sessions: { create: fake.portalCreate } };
     webhooks = { constructEvent: fake.constructEvent };
+    subscriptions = { retrieve: fake.subscriptionsRetrieve };
   },
 }));
 
@@ -95,6 +102,10 @@ beforeEach(() => {
   fake.state.users = {};
   fake.checkoutCreate.mockClear();
   fake.portalCreate.mockClear();
+  fake.constructEvent.mockReset();
+  fake.constructEvent.mockImplementation((body: unknown) => body);
+  fake.subscriptionsRetrieve.mockReset();
+  fake.subscriptionsRetrieve.mockImplementation(async () => ({}));
 });
 
 test('checkout without a signed-in user is refused', async () => {
@@ -235,14 +246,177 @@ test('subscription deletion clears the subscription fields', async () => {
   });
 });
 
-test('subscription event for an unknown customer is 404', async () => {
-  const res = await call(stripeWebhook, {
-    headers: { 'stripe-signature': 'sig' },
-    body: {
-      type: 'customer.subscription.updated',
-      data: { object: { customer: 'cus_nobody', status: 'active', items: { data: [] } } },
+// --- Webhook: only our content subscription touches users/{uid} -----------
+
+const webhook = (event: unknown) =>
+  call(stripeWebhook, { headers: { 'stripe-signature': 'sig' }, body: event });
+
+const snapshot = () => structuredClone(fake.state.users);
+
+// A reader with a content subscription, on customer cus_1.
+const seedSubscriber = () => {
+  fake.state.users.u1 = {
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: 'sub_content',
+    stripePriceId: PRICE,
+    stripeSubscriptionStatus: 'active',
+    stripeCurrentPeriodEnd: 1_800_000_000,
+  };
+};
+
+const donationSubscription = {
+  id: 'sub_donation',
+  customer: 'cus_1',
+  status: 'active',
+  metadata: { kind: 'donation' },
+  items: { data: [{ price: { id: 'price_donation_monthly' }, current_period_end: 1_900_000_000 }] },
+};
+
+test('a bad signature is the only 400', async () => {
+  fake.constructEvent.mockImplementation(() => {
+    throw new Error('No signatures found matching the expected signature');
+  });
+
+  const res = await webhook({ type: 'checkout.session.completed' });
+
+  expect(res.status).toBe(400);
+});
+
+test('an event type we do not handle gets 200', async () => {
+  seedSubscriber();
+  const before = snapshot();
+
+  const res = await webhook({ type: 'charge.refunded', data: { object: { id: 'ch_1' } } });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+});
+
+test('a one-off checkout session (ticket sale, one-off donation) gets 200 and writes nothing', async () => {
+  seedSubscriber();
+  const before = snapshot();
+
+  const res = await webhook({
+    type: 'checkout.session.completed',
+    data: {
+      object: { id: 'cs_1', mode: 'payment', customer: 'cus_1', subscription: null, metadata: { userId: 'u1' } },
     },
   });
 
-  expect(res.status).toBe(404);
+  expect(res.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+  expect(fake.subscriptionsRetrieve).not.toHaveBeenCalled();
+});
+
+test('a subscription checkout without our userId gets 200 and writes nothing', async () => {
+  const res = await webhook({
+    type: 'checkout.session.completed',
+    data: { object: { id: 'cs_2', mode: 'subscription', customer: 'cus_x', subscription: 'sub_x', metadata: {} } },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users).toEqual({});
+});
+
+test('a monthly donation checkout gets 200 and never touches the profile', async () => {
+  seedSubscriber();
+  const before = snapshot();
+  fake.subscriptionsRetrieve.mockImplementation(async () => donationSubscription);
+
+  // Marked on the session…
+  const marked = await webhook({
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_3', mode: 'subscription', customer: 'cus_1', subscription: 'sub_donation',
+        metadata: { kind: 'donation', userId: 'u1' },
+      },
+    },
+  });
+  // …or only on the subscription (subscription_data.metadata).
+  const subscriptionOnly = await webhook({
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_4', mode: 'subscription', customer: 'cus_1', subscription: 'sub_donation',
+        metadata: { userId: 'u1' },
+      },
+    },
+  });
+
+  expect(marked.status).toBe(200);
+  expect(subscriptionOnly.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+});
+
+test('a content subscription checkout still writes the profile', async () => {
+  fake.state.users.u1 = { firstName: 'Anna' };
+  fake.subscriptionsRetrieve.mockImplementation(async () => ({
+    id: 'sub_content',
+    status: 'active',
+    metadata: {},
+    items: { data: [{ price: { id: PRICE }, current_period_end: 1_800_000_000 }] },
+  }));
+
+  const res = await webhook({
+    type: 'checkout.session.completed',
+    data: {
+      object: { id: 'cs_5', mode: 'subscription', customer: 'cus_1', subscription: 'sub_content', metadata: { userId: 'u1' } },
+    },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.subscriptionsRetrieve).toHaveBeenCalledWith('sub_content');
+  expect(fake.state.users.u1).toEqual({
+    firstName: 'Anna',
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: 'sub_content',
+    stripePriceId: PRICE,
+    stripeSubscriptionStatus: 'active',
+    stripeCurrentPeriodEnd: 1_800_000_000,
+  });
+});
+
+test('a donation subscription update on the same customer leaves the content fields alone', async () => {
+  seedSubscriber();
+  const before = snapshot();
+
+  const res = await webhook({
+    type: 'customer.subscription.updated',
+    data: { object: { ...donationSubscription, status: 'past_due' } },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+});
+
+test('a donation subscription ending on the same customer leaves the content fields alone', async () => {
+  seedSubscriber();
+  const before = snapshot();
+
+  const res = await webhook({
+    type: 'customer.subscription.deleted',
+    data: { object: { ...donationSubscription, status: 'canceled' } },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+});
+
+test('a subscription event for a customer we do not know gets 200', async () => {
+  seedSubscriber();
+  const before = snapshot();
+
+  const updated = await webhook({
+    type: 'customer.subscription.updated',
+    data: { object: { id: 'sub_wp', customer: 'cus_nobody', status: 'active', metadata: {}, items: { data: [] } } },
+  });
+  const deleted = await webhook({
+    type: 'customer.subscription.deleted',
+    data: { object: { id: 'sub_wp', customer: 'cus_nobody', metadata: {} } },
+  });
+
+  expect(updated.status).toBe(200);
+  expect(deleted.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
 });

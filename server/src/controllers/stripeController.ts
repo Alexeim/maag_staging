@@ -98,11 +98,19 @@ export const createPortalSession = async (req: Request, res: Response) => {
 
 // What a webhook handler reports back: nothing on success, or the HTTP status
 // and text to answer Stripe with (a non-2xx makes Stripe retry the event).
+// Only a real failure on our side (Firestore, Stripe API) returns one: the live
+// account also carries unrelated sales (event tickets, WordPress.com) and
+// donations, and an event that is not ours must get 200, or Stripe retries it
+// for days. The one 400 left is a bad signature, in stripeWebhook.
 type WebhookFailure = { status: number; message: string } | undefined;
 
-const fail = (status: number, message: string): WebhookFailure => {
-  console.error(message);
-  return { status, message };
+// Marker on the metadata of donation PaymentIntents and Subscriptions.
+const isDonation = (metadata: Stripe.Metadata | null | undefined): boolean =>
+  metadata?.kind === 'donation';
+
+const ignore = (reason: string): WebhookFailure => {
+  console.log(`Stripe webhook ignored: ${reason}`);
+  return undefined;
 };
 
 const findUserByCustomerId = async (customerId: string) => {
@@ -114,21 +122,37 @@ const findUserByCustomerId = async (customerId: string) => {
   return snapshot.empty ? undefined : snapshot.docs[0];
 };
 
+// Only a content subscription of ours writes to users/{uid}: a subscription-mode
+// session we created, carrying the uid. One-off payments, donations and other
+// sales on the account are acknowledged and left alone.
 const handleCheckoutCompleted = async (session: Stripe.Checkout.Session): Promise<WebhookFailure> => {
+  if (session.mode !== 'subscription') {
+    return ignore(`checkout session ${session.id} is mode "${session.mode}", not a content subscription.`);
+  }
+  if (isDonation(session.metadata)) {
+    return ignore(`checkout session ${session.id} is a donation.`);
+  }
+
   const userId = session.metadata?.userId;
   if (!userId) {
-    return fail(400, 'No userId found in checkout session metadata.');
+    return ignore(`checkout session ${session.id} has no metadata.userId.`);
   }
 
   const customerId = session.customer as string;
   const subscriptionId = session.subscription as string;
   if (!subscriptionId) {
-    return fail(400, 'No subscriptionId found in checkout session.');
+    console.error(`Checkout session ${session.id} is in subscription mode but has no subscription.`);
+    return ignore(`checkout session ${session.id} has no subscription.`);
   }
 
   try {
     // Retrieve the full subscription object to get all details
     const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    // Donation checkouts mark the subscription (subscription_data.metadata),
+    // not necessarily the session: check it too before touching the profile.
+    if (isDonation(subscription.metadata)) {
+      return ignore(`subscription ${subscription.id} is a donation.`);
+    }
     const item = subscription.items.data[0];
 
     await getDb()
@@ -154,11 +178,16 @@ const handleCheckoutCompleted = async (session: Stripe.Checkout.Session): Promis
 
 const handleSubscriptionUpdated = async (subscription: Stripe.Subscription): Promise<WebhookFailure> => {
   const customerId = subscription.customer as string;
+  // Checked before the user lookup: a donation must never reach users/{uid},
+  // even when the same Stripe customer also has a content subscription.
+  if (isDonation(subscription.metadata)) {
+    return ignore(`subscription ${subscription.id} is a donation.`);
+  }
 
   try {
     const userDoc = await findUserByCustomerId(customerId);
     if (!userDoc) {
-      return fail(404, `No user found with stripeCustomerId: ${customerId}`);
+      return ignore(`no user with stripeCustomerId ${customerId} (subscription ${subscription.id}).`);
     }
 
     const item = subscription.items.data[0];
@@ -181,11 +210,15 @@ const handleSubscriptionUpdated = async (subscription: Stripe.Subscription): Pro
 const handleSubscriptionDeleted = async (subscription: Stripe.Subscription): Promise<WebhookFailure> => {
   const customerId = subscription.customer as string;
   console.log(`Received 'customer.subscription.deleted' webhook for customerId: ${customerId}`);
+  // Same rule as for updates: ending a donation never clears content fields.
+  if (isDonation(subscription.metadata)) {
+    return ignore(`subscription ${subscription.id} is a donation.`);
+  }
 
   try {
     const userDoc = await findUserByCustomerId(customerId);
     if (!userDoc) {
-      return fail(404, `No user found with stripeCustomerId: ${customerId}`);
+      return ignore(`no user with stripeCustomerId ${customerId} (subscription ${subscription.id}).`);
     }
 
     // Clean up all subscription-related fields, not just the status
