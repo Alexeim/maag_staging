@@ -1,0 +1,124 @@
+---
+// Donation page. One-off (5 / 10 / 100 EUR or a whole amount 1..1000) and
+// monthly (fixed 9 EUR) support, both on Stripe's hosted Checkout page: the
+// card number is never typed on our site. No sign-in needed.
+// Logic: src/components/donate/donateLogic.ts, via $lazy('donate').
+// Texts: src/lib/i18n/donate.ts. Wallets (Apple Pay / Google Pay) and the
+// navbar button come later.
+import Layout from "@/Layouts/Layout.astro";
+import { MONTHLY_DONATION_EUR } from "@/components/donate/donateLogic";
+import { DONATE_TEXT } from "@/lib/i18n/donate";
+import { getRequestLocale } from "@/lib/i18n/request";
+
+const text = DONATE_TEXT[getRequestLocale(Astro)];
+
+// Stripe's no-code customer portal: a monthly donor signs in by email there
+// to cancel or change the card. Not an API call, just a link.
+const MONTHLY_PORTAL_URL = "https://billing.stripe.com/p/login/9B6cN55BtaiV7xpdFi1ZS00";
+
+// Handed to the Alpine logic: its error messages in the page's language.
+const lazyState = JSON.stringify({ errors: text.errors });
+
+const buttonClass =
+  "inline-flex h-11 items-center justify-center rounded-lg border px-4 font-inter text-sm transition disabled:cursor-wait disabled:opacity-60";
+---
+
+<Layout title={text.title} description={text.description}>
+  <!-- Same height formula as /search: viewport minus navbar and footer. -->
+  <main
+    class="mx-auto min-h-[calc(100dvh-80px)] w-full max-w-[720px] px-4 py-16 sm:px-6 lg:min-h-[calc(100dvh-90px-343px)] lg:px-10"
+  >
+    <h1 class="mb-4 font-old_standard text-3xl sm:text-4xl">{text.heading}</h1>
+    <p class="mb-10 font-inter text-base-content/70">{text.intro}</p>
+
+    <noscript>
+      <p class="font-inter text-error">{text.noscript}</p>
+    </noscript>
+
+    <div x-data={`$lazy('donate', ${lazyState})`}>
+      <!-- Rendered only once the logic has loaded, so the skeleton stays untouched. -->
+      <template x-if="!isLazyLoading">
+        <div class="grid gap-12">
+          <section class="grid gap-5" aria-labelledby="donate-one-off">
+            <h2 id="donate-one-off" class="font-inter text-lg font-semibold">{text.oneOffHeading}</h2>
+
+            <div class="flex flex-wrap gap-3" role="group" aria-label={text.amountGroupLabel}>
+              <template x-for="euros in presets" x-bind:key="euros">
+                <button
+                  type="button"
+                  class={buttonClass}
+                  x-bind:class="isSelected(euros) ? 'border-base-content bg-base-content text-base-100' : 'border-base-300 hover:border-base-content/40'"
+                  x-bind:aria-pressed="isSelected(euros).toString()"
+                  x-bind:disabled="isSubmitting"
+                  x-on:click="selectPreset(euros)"
+                  x-text="`${euros} €`"
+                >
+                </button>
+              </template>
+              <button
+                type="button"
+                class={buttonClass}
+                x-bind:class="isSelected('custom') ? 'border-base-content bg-base-content text-base-100' : 'border-base-300 hover:border-base-content/40'"
+                x-bind:aria-pressed="isSelected('custom').toString()"
+                x-bind:disabled="isSubmitting"
+                x-on:click="selectCustom(); $nextTick(() => $refs.customAmount?.focus())"
+              >
+                {text.customAmount}
+              </button>
+            </div>
+
+            <label class="grid max-w-[240px] gap-2" x-show="isSelected('custom')">
+              <span class="font-inter text-sm text-base-content/60">{text.customAmountLabel}</span>
+              <input
+                x-ref="customAmount"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                x-model="customInput"
+                x-on:input="errorMessage = ''"
+                x-on:keydown.enter.prevent="payOneOff()"
+                x-bind:disabled="isSubmitting"
+                class="h-11 w-full rounded-lg border border-base-300 bg-base-100 px-4 font-inter text-base outline-none focus:border-base-content/40"
+              />
+            </label>
+
+            <div>
+              <button
+                type="button"
+                class={`${buttonClass} border-base-content bg-base-content text-base-100 hover:bg-base-content/90`}
+                x-bind:disabled="isSubmitting"
+                x-on:click="payOneOff()"
+              >
+                <span x-show="!isSubmitting">{text.payByCard}</span>
+                <span x-show="isSubmitting">{text.opening}</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="grid gap-5" aria-labelledby="donate-monthly">
+            <h2 id="donate-monthly" class="font-inter text-lg font-semibold">{text.monthlyHeading}</h2>
+            <p class="font-inter text-base-content/70">{text.monthlyLine(MONTHLY_DONATION_EUR)}</p>
+            <div>
+              <button
+                type="button"
+                class={`${buttonClass} border-base-content hover:bg-maag-beige`}
+                x-bind:disabled="isSubmitting"
+                x-on:click="payMonthly()"
+              >
+                <span x-show="!isSubmitting">{text.monthlyButton}</span>
+                <span x-show="isSubmitting">{text.opening}</span>
+              </button>
+            </div>
+            <p class="font-inter text-sm text-base-content/60">
+              {text.monthlyManagePrompt}
+              <a class="underline" href={MONTHLY_PORTAL_URL} rel="noopener">{text.monthlyManageLink}</a>
+            </p>
+          </section>
+
+          <p class="font-inter text-error" role="alert" x-show="errorMessage !== ''" x-text="errorMessage"></p>
+        </div>
+      </template>
+    </div>
+  </main>
+</Layout>

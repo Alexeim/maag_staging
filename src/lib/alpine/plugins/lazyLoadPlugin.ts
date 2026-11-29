@@ -76,6 +76,8 @@ const components: Record<string, () => Promise<any>> = {
   firstPersonList: () => import('@/components/dashboard/firstPersonListLogic'),
   // No skeleton fields: its page renders only after load (x-if="!isLazyLoading").
   searchPreview: () => import('@/components/search/searchPreviewLogic'),
+  // No skeleton fields either, same pattern (/donate).
+  donate: () => import('@/components/donate/donateLogic'),
 };
 
 export default function(Alpine: Alpine) {

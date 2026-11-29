@@ -1,0 +1,36 @@
+---
+// Where Stripe Checkout returns after a donation (success_url in
+// server/src/controllers/stripeController.ts). Anyone can open this address
+// directly, and nothing here checks a payment, so the text never claims one
+// went through.
+// noindex, and excluded from the sitemap (astro.config.mjs).
+// Texts: src/lib/i18n/donate.ts (thanks).
+import Layout from "@/Layouts/Layout.astro";
+import { DONATE_TEXT } from "@/lib/i18n/donate";
+import { getRequestLocale } from "@/lib/i18n/request";
+import { localizePath } from "@/lib/i18n/locales";
+
+const locale = getRequestLocale(Astro);
+const text = DONATE_TEXT[locale].thanks;
+---
+
+<Layout title={text.title} noindex>
+  <main
+    class="mx-auto min-h-[calc(100dvh-80px)] w-full max-w-[720px] px-4 py-16 sm:px-6 lg:min-h-[calc(100dvh-90px-343px)] lg:px-10"
+  >
+    <h1 class="mb-4 font-old_standard text-3xl sm:text-4xl">{text.title}</h1>
+    <p class="mb-10 font-inter text-base-content/80">{text.note}</p>
+    <div class="flex flex-wrap gap-3">
+      <a
+        href={localizePath("/", locale)}
+        class="inline-flex h-11 items-center rounded-lg border border-base-content bg-base-content px-4 font-inter text-sm text-base-100"
+        >{text.home}</a
+      >
+      <a
+        href={localizePath("/donate", locale)}
+        class="inline-flex h-11 items-center rounded-lg border border-base-300 px-4 font-inter text-sm hover:border-base-content/40"
+        >{text.backToDonate}</a
+      >
+    </div>
+  </main>
+</Layout>

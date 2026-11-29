@@ -11,6 +11,7 @@ import sitemap from "@astrojs/sitemap";
 const sitemapExcludedPaths = new Set([
   "/cancel/",
   "/dashboard/",
+  "/donate/thanks/",
   "/profile/",
   "/search/",
   "/sitemap-content.xml",
