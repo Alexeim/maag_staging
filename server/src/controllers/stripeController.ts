@@ -3,12 +3,6 @@ import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { getDb } from '../services/firebase';
 
-// Create a custom interface that extends Stripe's Subscription type
-// This is the clean way to fix the missing property issue.
-interface SubscriptionWithPeriodEnd extends Stripe.Subscription {
-  current_period_end: number;
-}
-
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-08-27.basil',
 });
@@ -169,7 +163,10 @@ export const stripeWebhook = async (req: Request, res: Response) => {
         const updateData = {
             stripePriceId: subscriptionUpdated.items.data[0].price.id,
             stripeSubscriptionStatus: subscriptionUpdated.status,
-            stripeCurrentPeriodEnd: (subscriptionUpdated as any).current_period_end,
+            // Since API 2025-03-31.basil the period end lives on the item, not on
+            // the subscription; the top-level read was always undefined, and
+            // Firestore rejects undefined, so every renewal update failed.
+            stripeCurrentPeriodEnd: subscriptionUpdated.items.data[0]?.current_period_end ?? null,
         };
 
         await userDoc.ref.update(updateData);

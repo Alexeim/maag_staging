@@ -7,6 +7,7 @@ import {
   SUBSCRIPTION_PRICE_IDS,
   createCheckoutSession,
   createPortalSession,
+  stripeWebhook,
 } from '../src/controllers/stripeController';
 
 // vi.mock is hoisted above the imports, and the controller builds its Stripe
@@ -14,6 +15,12 @@ import {
 const fake = vi.hoisted(() => {
   const state = {
     users: {} as Record<string, Record<string, unknown>>,
+  };
+  // Like real Firestore, refuse undefined values instead of storing them.
+  const update = async (id: string, data: Record<string, unknown>) => {
+    const bad = Object.keys(data).find((key) => data[key] === undefined);
+    if (bad) throw new Error(`Cannot use "undefined" as a Firestore value (field "${bad}")`);
+    state.users[id] = { ...state.users[id], ...data };
   };
   const db = {
     collection: (name: string) => ({
@@ -23,11 +30,27 @@ const fake = vi.hoisted(() => {
           return { exists: data !== undefined, data: () => data, id };
         },
       }),
+      where: (field: string, _op: '==', value: unknown) => ({
+        limit: () => ({
+          get: async () => {
+            const docs = Object.entries(state.users)
+              .filter(([, data]) => data[field] === value)
+              .slice(0, 1)
+              .map(([id]) => ({
+                id,
+                ref: { update: (data: Record<string, unknown>) => update(id, data) },
+              }));
+            return { empty: docs.length === 0, docs };
+          },
+        }),
+      }),
     }),
   };
   const checkoutCreate = vi.fn(async () => ({ url: 'https://checkout.test/session' }));
   const portalCreate = vi.fn(async () => ({ url: 'https://portal.test/session' }));
-  return { state, db, checkoutCreate, portalCreate };
+  // The test passes the event itself as the request body.
+  const constructEvent = vi.fn((body: unknown) => body);
+  return { state, db, checkoutCreate, portalCreate, constructEvent };
 });
 
 vi.mock('../src/services/firebase', () => ({
@@ -38,12 +61,13 @@ vi.mock('stripe', () => ({
   default: class {
     checkout = { sessions: { create: fake.checkoutCreate } };
     billingPortal = { sessions: { create: fake.portalCreate } };
+    webhooks = { constructEvent: fake.constructEvent };
   },
 }));
 
 const call = async (
   handler: (req: Request, res: Response) => unknown,
-  { uid, body }: { uid?: string; body?: unknown },
+  { uid, body, headers = {} }: { uid?: string; body?: unknown; headers?: Record<string, string> },
 ) => {
   const result = { status: 0, body: undefined as any };
   const res = {
@@ -55,8 +79,12 @@ const call = async (
       result.body = payload;
       return this;
     },
+    send(payload: unknown) {
+      result.body = payload;
+      return this;
+    },
   } as unknown as Response;
-  const req = { body, ...(uid ? { user: { uid } } : {}) } as unknown as Request;
+  const req = { body, headers, ...(uid ? { user: { uid } } : {}) } as unknown as Request;
   await handler(req, res);
   return result;
 };
@@ -137,4 +165,29 @@ test("portal opens the caller's own customer, not the one in the body", async ()
   expect(fake.portalCreate).toHaveBeenCalledWith(
     expect.objectContaining({ customer: 'cus_own' }),
   );
+});
+
+test('subscription update stores the period end from the subscription item', async () => {
+  fake.state.users.u1 = { stripeCustomerId: 'cus_1', stripeSubscriptionStatus: 'active' };
+
+  const res = await call(stripeWebhook, {
+    headers: { 'stripe-signature': 'sig' },
+    body: {
+      type: 'customer.subscription.updated',
+      data: {
+        object: {
+          customer: 'cus_1',
+          status: 'past_due',
+          items: { data: [{ price: { id: PRICE }, current_period_end: 1_800_000_000 }] },
+        },
+      },
+    },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users.u1).toMatchObject({
+    stripePriceId: PRICE,
+    stripeSubscriptionStatus: 'past_due',
+    stripeCurrentPeriodEnd: 1_800_000_000,
+  });
 });
