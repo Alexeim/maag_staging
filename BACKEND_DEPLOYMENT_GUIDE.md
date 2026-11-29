@@ -152,3 +152,36 @@ With this system, deploying a new version of the backend is a single command, ru
 ```bash
 npm run deploy:prod --prefix server
 ```
+
+---
+
+## 6. Releasing donations: order (2026-11-29)
+
+**API first, then the frontend.** The donation routes are called only by the
+new frontend, so an API that has them breaks nothing on the current site; and
+until the new frontend is out there are no donation buttons, so nobody reaches
+a Stripe return page that does not exist yet. (This replaces the "deploy the
+frontend first" note in the message of commit `d8a8c5fd`.)
+
+1. **Prepare the API.**
+   - Stripe Dashboard (live, Maag France): create the webhook endpoint
+     `https://maag-api-953634001415.europe-west9.run.app/stripe/webhook`,
+     API version **`2025-08-27.basil`** (as in the code), events
+     `payment_intent.succeeded`, `invoice.paid`, `checkout.session.completed`,
+     `customer.subscription.updated`, `customer.subscription.deleted`.
+   - Secret Manager: add its signing secret as a new version of
+     `STRIPE_WEBHOOK_SECRET`; make sure the latest `STRIPE_SECRET_KEY` version
+     is the live restricted key.
+   - Deploy: `npm run deploy:prod --prefix server`. The service reads both
+     secrets as `:latest` **at instance start**, so the new revision is what
+     picks up new versions; running instances keep the old values.
+   - Check: section 4's smoke tests; `POST /stripe/donations/payment-intent`
+     with `{"amount":0}` answers 400 without calling Stripe; six such requests
+     with different fake `X-Forwarded-For` → the 6th is 429 (confirms
+     `trust proxy`, see `server/src/index.ts`).
+2. **Publish the frontend** (FRONTEND_DEPLOYMENT_GUIDE.md; the build bakes in
+   `PUBLIC_STRIPE_PUBLISHABLE_KEY`).
+3. **Check on the public domain** `https://maagfrance.fr`: `/donate` and
+   `/donate/thanks` answer 200 (thanks is `noindex`), and «Поддержать» in the
+   navbar opens the modal. `FRONTEND_URL=https://maagfrance.fr` makes Stripe
+   return there.

@@ -123,8 +123,29 @@ Only things that are non-obvious or that I have already got wrong here.
   even on a customer that also has a content subscription.
 
 **Donations** (anyone may donate; no Firestore write when creating a session)
+- Frontend: one form, `src/components/donate/DonateForm.astro`, shared by the
+  `/donate` page and `DonateModal.astro` (navbar «Поддержать», a native
+  `<dialog>`; no DaisyUI here, so `ModalShell.astro` does not work). The modal
+  keeps the form in `<template x-if>`: `donateLogic.ts` and Stripe.js load on
+  the first opening only. No modal on `/donate*` (Layout); VisualStoryLayout
+  has one too. Texts: `src/lib/i18n/donate.ts` (fr = copy of ru for now).
+- How each payment goes:
+  - one-off by **Apple Pay / Google Pay**: right on MAAG, Stripe Express
+    Checkout Element; Link, PayPal, Klarna, Amazon Pay are `'never'`. Stripe.js
+    `basil` (matches the API version) is injected on demand by
+    `src/lib/stripe/loadStripeJs.ts`, never bundled. The wallet amount follows
+    the selected one (`elements.update`); the PaymentIntent is created at
+    `confirm`, once per attempt, for the amount fixed at `click`.
+  - one-off by **card**, and **monthly 9 €**: hosted Stripe Checkout (redirect);
+    a card number is never typed on our site.
+- Wallet traps: basil reports available buttons in `ready`
+  (`availablePaymentMethods`); it has **no** `availablepaymentmethodschange`
+  event. If `confirmPayment` rejects or returns `api_connection_error` /
+  `api_error`, the outcome is unknown: the page locks payments until reload
+  and never calls `paymentFailed`. `cancel` unlocks only an open wallet
+  attempt that has not started confirming.
 - `POST /stripe/donations/payment-intent` — one-off, wallets (Express
-  Checkout Element) in our modal; returns `{ clientSecret }`.
+  Checkout Element) on our page; returns `{ clientSecret }`.
 - `POST /stripe/donations/checkout` — one-off, card, hosted Checkout
   (`mode: 'payment'`, `submit_type: 'donate'`, `price_data` on
   `STRIPE_DONATION_PRODUCT_ID`); returns `{ url }`.
@@ -170,7 +191,10 @@ Only things that are non-obvious or that I have already got wrong here.
 **Tests** (Stripe and Firebase mocked): `server/tests/stripeSessions.test.ts`
 (content subscription, portal, webhook), `server/tests/stripeDonations.test.ts`
 (donation routes through the real router, rate limit, `X-Forwarded-For`),
-`server/tests/donationAmount.test.ts` (amount rule).
+`server/tests/donationAmount.test.ts` (amount rule). Frontend (fake Stripe.js,
+mocked API): `tests/donateLogic.test.ts`, `tests/donationsApi.test.ts`,
+`tests/loadStripeJs.test.ts`, `tests/donateModal.test.ts`. None of them
+replaces a check on a device with a real wallet.
 
 ## Two read models — this is the important one
 
@@ -242,6 +266,25 @@ publication date.
   `x-data` inside the `$lazy` component instead: Alpine's scope chain lets it
   read and write the parent's state, and nothing reaches the skeleton.
   `CustomSelect.astro` and `MaterialPickerList.astro` both do this.
+
+## Navbar and mobile menu (2026-11-29)
+
+- The overlay + drawer are one component, `src/components/common/MobileMenu.astro`,
+  rendered by both `Layout.astro` and `VisualStoryLayout.astro` (before, the
+  visual story burger opened nothing). The drawer is `h-svh`, so its bottom
+  block stays above a phone's address bar.
+- Two **independent** conditions, both in `src/styles/global.css`:
+  - `nav:` (`--breakpoint-nav: 1466px`) switches full menu ↔ burger + drawer.
+    Only visibility: navbar height (80 / 90px), padding and logo still switch
+    at `lg:`, and page height formulas (`calc(100svh-90px)`, …) rely on that.
+  - `reveal:` (`@custom-variant`: `width >= 64rem` **and** `hover: hover`
+    **and** `pointer: fine`) only drives the visual story header
+    (`hoverReveal`): fixed, slid up, back on `:hover` / `:focus-within`.
+    Without it (touch screens) the header is simply visible.
+- «Поддержать» is `href="/donate"` everywhere, French pages too (no
+  `/fr/donate` yet). A plain click opens the donation modal
+  (`OPEN_DONATE_MODAL_ON_CLICK`, `src/lib/donate/donateModal.ts`); modifier /
+  middle clicks and pages without a modal follow the link.
 
 ## Dashboard page editors (landing / culture / paris / calendar)
 
