@@ -33,6 +33,7 @@ const port = process.env.PORT || 3000;
 // A load balancer or a Firebase Hosting rewrite in front of the API would add
 // a hop and change this number.
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 // Browser origins allowed to call this API. Non-browser callers (Astro SSR,
 // curl, Stripe webhooks) send no Origin header and are always allowed.
