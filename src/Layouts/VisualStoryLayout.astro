@@ -3,6 +3,8 @@ import "../styles/global.css";
 
 import Header from "../components/common/Header.astro";
 import AuthModal from "../components/auth/AuthModal.astro";
+import MobileMenu from "../components/common/MobileMenu.astro";
+import DonateModal from "@/components/donate/DonateModal.astro";
 import Toast from "../components/common/Toast.astro";
 import ConfirmationModal from "../components/common/ConfirmationModal.astro";
 import StructuredData from "../components/seo/StructuredData.astro";
@@ -115,8 +117,12 @@ const allStructuredData = [
   <body class="bg-base-100 text-base-content">
     <Header variant="default" hoverReveal />
     <slot />
+    <!-- Same drawer as Layout.astro: the burger opens it below 1466px. No
+         language switch here, as on this layout's desktop header. -->
+    <MobileMenu />
 
     <AuthModal />
+    <DonateModal />
     <Toast />
     <ConfirmationModal />
     <CookieConsent />

@@ -3,6 +3,13 @@
 [x-cloak] {
   display: none !important;
 }
+
+/* `reveal:` — the visual story header hides above the page and slides down on
+   hover / keyboard focus (Navbar.astro, hoverReveal). Only from 64rem (the
+   `lg` width, 1024px) AND on a device with a real hover and a precise
+   pointer (mouse, trackpad): on a touch screen there is no hover to bring it
+   back, so the header simply stays visible there. */
+@custom-variant reveal (@media (width >= 64rem) and (hover: hover) and (pointer: fine));
 @theme {
   --color-base-100: oklch(1 0 0); /* #FFFFFF - Чистый белый для карточек */
   --color-base-200: oklch(0.97 0.01 80); /* #FAF7F2 - Основной фон страницы */
