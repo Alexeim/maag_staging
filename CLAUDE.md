@@ -142,8 +142,20 @@ Only things that are non-obvious or that I have already got wrong here.
   creates, via `payment_intent_data.metadata` (one-off card); the Session
   **and** the Subscription, via `metadata` + `subscription_data.metadata`
   (monthly).
-- Recording donations in Firestore `donations` (`payment_intent.succeeded`
-  for one-off, `invoice.paid` for monthly) is **not implemented yet**.
+- Paid donations are recorded in Firestore `donations`, **one document per
+  payment**: one-off from `payment_intent.succeeded` (doc id `pi_…`,
+  `amount_received`, `paidAt` = event time), monthly from `invoice.paid`
+  (doc id `in_…`, `amount_paid`, `paidAt` = `status_transitions.paid_at`,
+  marker read from `invoice.parent.subscription_details.metadata`, plus
+  `stripeSubscriptionId`); first charge and each renewal are separate docs.
+  Never from `checkout.session.completed`. Fields: `interval`, `amountCents`,
+  `currency`, `productId`, `paidAt` (Timestamp), `userId?`, `createdAt`.
+  Atomic `create()`: an existing doc (gRPC 6) = redelivery → 200; other
+  Firestore errors → 500. Marked but `STRIPE_DONATION_PRODUCT_ID` missing →
+  500 (Stripe retries after the fix); other product, non-EUR, zero amount,
+  plain payments, content invoices → 200 and skipped. These handlers touch
+  only `donations`, never `users/{uid}`. Tests:
+  `server/tests/stripeDonationWebhook.test.ts`.
 - Rate limit: one `express-rate-limit` instance (8.7.4, pinned) shared by the
   three routes, **5 requests / 10 min / IP**, placed **before**
   `optionalAuth`, 429 when exceeded (`server/src/middleware/rateLimit.ts`).

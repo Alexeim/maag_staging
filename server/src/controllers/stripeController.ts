@@ -1,6 +1,7 @@
 // server/src/controllers/stripeController.ts (НОВАЯ, ЧИСТАЯ ВЕРСИЯ)
 import { Request, Response } from 'express';
 import Stripe from 'stripe';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '../services/firebase';
 import {
   DONATION_CURRENCY,
@@ -115,9 +116,10 @@ export const createPortalSession = async (req: Request, res: Response) => {
 //                                (payment_intent_data.metadata), not the Session;
 //   - monthly (monthly-checkout): the Session and the Subscription
 //                                (metadata + subscription_data.metadata).
-// The webhook already uses the Session / Subscription marker to leave
-// users/{uid} alone. Recording donations (payment_intent.succeeded for one-off,
-// invoice.paid for monthly) is NOT implemented yet.
+// The webhook uses the Session / Subscription marker to leave users/{uid}
+// alone, and records each paid donation in `donations` from
+// payment_intent.succeeded (one-off) and invoice.paid (monthly), see
+// "Recording donations" below.
 
 // The fixed 9 EUR / month donation price (live, product STRIPE_DONATION_PRODUCT_ID).
 // Chosen by the server, never by the client. Deliberately not in
@@ -208,8 +210,8 @@ export const createDonationCheckout = async (req: Request, res: Response) => {
           },
         },
       ],
-      // Marks the PaymentIntent, where a future payment_intent.succeeded
-      // handler can recognise the donation (recording is not implemented yet).
+      // Marks the PaymentIntent: payment_intent.succeeded recognises the
+      // donation there and records it (handlePaymentIntentSucceeded).
       payment_intent_data: { metadata: donationMetadata('one_off', productId, getCallerUid(req)) },
       success_url: `${YOUR_DOMAIN}/donate/thanks`,
       cancel_url: `${YOUR_DOMAIN}/donate`,
@@ -229,7 +231,8 @@ export const createDonationCheckout = async (req: Request, res: Response) => {
 // already recognises both markers and ignores this Session's
 // checkout.session.completed and the Subscription's updated / deleted events,
 // so a donation never reaches the users/{uid} content-subscription fields.
-// Recording each payment from invoice.paid is not implemented yet.
+// Each paid invoice of the subscription is recorded from invoice.paid
+// (handleInvoicePaid), using the subscription metadata snapshot on the invoice.
 export const createDonationMonthlyCheckout = async (req: Request, res: Response) => {
   const productId = getDonationProductId();
   if (!productId) {
@@ -412,6 +415,145 @@ const handleSubscriptionDeleted = async (subscription: Stripe.Subscription): Pro
   }
 };
 
+// --- Recording donations ---------------------------------------------------
+// One document in `donations` per payment, keyed by the Stripe object that was
+// paid: the PaymentIntent (pi_…) for a one-off donation, the Invoice (in_…) for
+// each monthly charge, so the first charge and every renewal are separate
+// documents. Only `donations` is written; users/{uid} is never read or changed.
+// Recorded only from payment_intent.succeeded (one-off) and invoice.paid
+// (monthly), never from checkout.session.completed, so nothing is counted twice.
+
+type DonationRecord = {
+  interval: 'one_off' | 'monthly';
+  amountCents: number;
+  currency: string;
+  productId: string;
+  paidAt: Timestamp;
+  userId?: string;
+  stripeSubscriptionId?: string;
+};
+
+// Firestore / gRPC status for "document already exists".
+const ALREADY_EXISTS = 6;
+
+// create() is atomic: it fails if the document exists, so a redelivered event
+// (same payment, any event id) cannot overwrite the first record. No read
+// before, no separate "processed events" collection.
+const recordDonation = async (id: string, record: DonationRecord): Promise<WebhookFailure> => {
+  try {
+    await getDb()
+      .collection('donations')
+      .doc(id)
+      .create({ ...record, createdAt: FieldValue.serverTimestamp() });
+    console.log(`Donation ${id} recorded (${record.interval}, ${record.amountCents} ${record.currency}).`);
+    return undefined;
+  } catch (error) {
+    if ((error as { code?: unknown })?.code === ALREADY_EXISTS) {
+      return ignore(`donation ${id} is already recorded (redelivery).`);
+    }
+    console.error(`Error recording donation ${id}:`, error);
+    return { status: 500, message: 'Error recording donation.' };
+  }
+};
+
+// Shared checks once an object carries the donation marker for `interval`.
+// A missing product config is our fault and is fixable, so it answers 500 and
+// Stripe redelivers after the fix; anything else that does not fit is skipped.
+const checkDonationPayment = (
+  label: string,
+  metadata: Stripe.Metadata,
+  currency: string,
+  amountCents: number,
+): WebhookFailure | 'ok' => {
+  const configuredProductId = getDonationProductId();
+  if (!configuredProductId) {
+    console.error(`STRIPE_DONATION_PRODUCT_ID is not set; cannot record ${label}.`);
+    return { status: 500, message: 'Donations are not configured.' };
+  }
+  if (metadata.productId !== configuredProductId) {
+    return ignore(`${label} is for product ${metadata.productId}, not ${configuredProductId}.`);
+  }
+  if (currency !== DONATION_CURRENCY) {
+    return ignore(`${label} is in ${currency}, not ${DONATION_CURRENCY}.`);
+  }
+  if (!(amountCents > 0)) {
+    return ignore(`${label} paid ${amountCents}, nothing to record.`);
+  }
+  return 'ok';
+};
+
+const optionalUserId = (metadata: Stripe.Metadata): { userId?: string } =>
+  metadata.userId ? { userId: metadata.userId } : {};
+
+// One-off donation, from wallets and from one-off Checkout alike (both mark
+// the PaymentIntent). The PaymentIntent of a monthly invoice carries no
+// one_off marker, so it is skipped here and recorded from invoice.paid only.
+const handlePaymentIntentSucceeded = async (
+  paymentIntent: Stripe.PaymentIntent,
+  eventCreated: number,
+): Promise<WebhookFailure> => {
+  const metadata = paymentIntent.metadata ?? {};
+  if (!isDonation(metadata) || metadata.interval !== 'one_off') {
+    return ignore(`payment intent ${paymentIntent.id} is not a one-off donation.`);
+  }
+
+  const label = `payment intent ${paymentIntent.id}`;
+  const check = checkDonationPayment(label, metadata, paymentIntent.currency, paymentIntent.amount_received);
+  if (check !== 'ok') {
+    return check;
+  }
+
+  return recordDonation(paymentIntent.id, {
+    interval: 'one_off',
+    amountCents: paymentIntent.amount_received,
+    currency: paymentIntent.currency,
+    productId: metadata.productId,
+    // A succeeded PaymentIntent has no "paid at" field; the event time is it.
+    paidAt: Timestamp.fromMillis(eventCreated * 1000),
+    ...optionalUserId(metadata),
+  });
+};
+
+// Monthly donation: one record per paid invoice (first charge and renewals).
+// API basil: the subscription's metadata is snapshotted on the invoice at
+// parent.subscription_details.metadata; no call to Stripe is needed.
+const handleInvoicePaid = async (invoice: Stripe.Invoice, eventCreated: number): Promise<WebhookFailure> => {
+  const details = invoice.parent?.type === 'subscription_details' ? invoice.parent.subscription_details : null;
+  const metadata = details?.metadata ?? {};
+  if (!details || !isDonation(metadata) || metadata.interval !== 'monthly') {
+    return ignore(`invoice ${invoice.id} is not a monthly donation.`);
+  }
+  // Only preview invoices lack an id (basil types it optional); a paid one has
+  // it, and it is the document id, so without it there is nothing to key on.
+  const invoiceId = invoice.id;
+  if (!invoiceId) {
+    return ignore('paid donation invoice without an id.');
+  }
+
+  const label = `invoice ${invoiceId}`;
+  const check = checkDonationPayment(label, metadata, invoice.currency, invoice.amount_paid);
+  if (check !== 'ok') {
+    return check;
+  }
+
+  const paidAtSeconds = invoice.status_transitions?.paid_at;
+  if (!paidAtSeconds) {
+    console.warn(`Invoice ${invoiceId} has no status_transitions.paid_at; using the event time.`);
+  }
+  const subscriptionId =
+    typeof details.subscription === 'string' ? details.subscription : details.subscription.id;
+
+  return recordDonation(invoiceId, {
+    interval: 'monthly',
+    amountCents: invoice.amount_paid,
+    currency: invoice.currency,
+    productId: metadata.productId,
+    paidAt: Timestamp.fromMillis((paidAtSeconds ?? eventCreated) * 1000),
+    stripeSubscriptionId: subscriptionId,
+    ...optionalUserId(metadata),
+  });
+};
+
 const handleEvent = (event: Stripe.Event): Promise<WebhookFailure> => {
   switch (event.type) {
     case 'checkout.session.completed':
@@ -420,6 +562,10 @@ const handleEvent = (event: Stripe.Event): Promise<WebhookFailure> => {
       return handleSubscriptionUpdated(event.data.object);
     case 'customer.subscription.deleted':
       return handleSubscriptionDeleted(event.data.object);
+    case 'payment_intent.succeeded':
+      return handlePaymentIntentSucceeded(event.data.object, event.created);
+    case 'invoice.paid':
+      return handleInvoicePaid(event.data.object, event.created);
     default:
       console.log(`Unhandled event type ${event.type}`);
       return Promise.resolve(undefined);
