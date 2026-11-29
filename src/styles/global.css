@@ -53,6 +53,11 @@
   /* effects */
   --depth: 1;
   --noise: 0;
+
+  /* Navbar: desktop menu from this width, burger + drawer below it
+     (the `nav:` / `max-nav:` variants). Height and other navbar sizes
+     still switch at `lg:`. */
+  --breakpoint-nav: 1466px;
 }
 
 .text-404 {

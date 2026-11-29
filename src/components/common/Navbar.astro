@@ -99,7 +99,7 @@ const SEARCH_PAGE_PATH = "/search";
         }
         <!-- Desktop Menu -->
         <div
-          class="hidden lg:flex absolute top-1/2 left-full -translate-y-1/2 ml-12"
+          class="hidden nav:flex absolute top-1/2 left-full -translate-y-1/2 ml-12"
         >
           <ul class="flex items-center text-base-content whitespace-nowrap">
             <li
@@ -173,7 +173,7 @@ const SEARCH_PAGE_PATH = "/search";
       </div>
 
       <!-- Mobile Controls -->
-      <div x-data="{}" class="flex items-center gap-4 lg:hidden">
+      <div x-data="{}" class="flex items-center gap-4 nav:hidden">
         <a
           href={SEARCH_PAGE_PATH}
           class="p-2"
@@ -193,7 +193,7 @@ const SEARCH_PAGE_PATH = "/search";
       </div>
 
       <!-- Right Side -->
-      <div class="hidden lg:flex items-center gap-[19px]">
+      <div class="hidden nav:flex items-center gap-[19px]">
         <a
           href={SEARCH_PAGE_PATH}
           class="p-2"
