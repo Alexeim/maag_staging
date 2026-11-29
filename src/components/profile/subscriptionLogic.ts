@@ -86,12 +86,15 @@ export default () => ({
     const priceId = 'price_1SB1Z5EWdjhfESjTMMkvskxv'; // Your actual Stripe Price ID
 
     try {
+      // The server takes the user from this token, never from the body.
+      const token = await auth.currentUser?.getIdToken();
       const response = await fetch(`${this.backendUrl}/stripe/create-checkout-session`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ priceId: priceId, userId: authStore.user.uid }),
+        body: JSON.stringify({ priceId }),
       });
 
       const data = await response.json();
@@ -117,12 +120,13 @@ export default () => ({
     }
 
     try {
+      // The server reads the Stripe customer from the caller's own profile.
+      const token = await auth.currentUser?.getIdToken();
       const response = await fetch(`${this.backendUrl}/stripe/create-portal-session`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ customerId: profile.stripeCustomerId }),
       });
 
       const data = await response.json();

@@ -57,9 +57,10 @@ guard на страницах (`/dashboard`), `__session` cookie как тран
   пользователь, не только admin — надо проверить. Загрузка картинок идёт с клиента напрямую
   в Storage, мимо Express, поэтому `requireAdmin` её не трогает — единственная граница там
   это Storage Rules.
-- **Stripe `POST /stripe/create-portal-session`** берёт `customerId` из тела запроса без
+- ~~**Stripe `POST /stripe/create-portal-session`** берёт `customerId` из тела запроса без
   auth → IDOR: можно открыть биллинг-портал чужого клиента. `create-checkout-session`
-  так же берёт `userId` из тела.
+  так же берёт `userId` из тела.~~ → ✅ закрыт 2026-11-29 (`requireAuth`, uid из токена,
+  `customerId` из профиля; см. аудит 4.4).
 - ~~**`GET /api/dashboard/overview`** не закрыт~~ → ✅ закрыт `requireAdmin` (`17f55466`).
 - ~~**`articlesApi.del`** в `src/components/article/creatorLogic.ts` — такого метода нет
   (есть `delete`), удаление из редактора обычных статей сломано независимо от auth.~~
@@ -713,7 +714,7 @@ Dependencies:
 5. ✅ Удалить `/api/test-firebase` — удалён вместе со скриптом.
 6. ✅ Прогнать auth smoke tests — curl на локали и на проде, зелёные.
 7. ✅ Переименовать cookie `session` → `__session` — `e751adb5`.
-8. ⬜ Закрыть Stripe `create-portal-session` / `create-checkout-session` (IDOR по `customerId` / `userId` из тела).
+8. ✅ Закрыть Stripe `create-portal-session` / `create-checkout-session` (IDOR по `customerId` / `userId` из тела) — 2026-11-29, `server/tests/stripeSessions.test.ts`.
 9. ✅ Закрыть `GET /api/dashboard/overview` (`requireAdmin`, Bearer или `X-Session-Cookie`) — `17f55466`.
 10. ⬜ Вытащить Firestore/Storage rules в репо; проверить, что запись в Storage не `auth != null`, а admin-only; решить по открытому листингу.
 11. ⬜ Решить `/calendar`, `/paris` — закрытые членам или публичные.
@@ -739,7 +740,7 @@ Dependencies:
 allowlist (коммиты `e751adb5`, `307e9bac`). Server-side auth boundary закрыт целиком: данные
 (API), страницы (`/dashboard`), транспорт личности (`__session`).
 
-Осталось: Stripe IDOR, Storage rules в репо + проверка их строгости, решение по
+Осталось: Storage rules в репо + проверка их строгости, решение по
 `/calendar` / `/paris`, dependency-гигиена. Ничего из этого не stop-the-line; это
 нормальная последовательная работа по списку выше.
 

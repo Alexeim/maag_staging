@@ -1,8 +1,7 @@
 // server/src/controllers/stripeController.ts (НОВАЯ, ЧИСТАЯ ВЕРСИЯ)
 import { Request, Response } from 'express';
 import Stripe from 'stripe';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
+import { getDb } from '../services/firebase';
 
 // Create a custom interface that extends Stripe's Subscription type
 // This is the clean way to fix the missing property issue.
@@ -14,12 +13,31 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-08-27.basil',
 });
 
-export const createCheckoutSession = async (req: Request, res: Response) => {
-  const { priceId, userId } = req.body;
-  const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
+// Prices a reader may subscribe to. A price id is not a secret (the frontend
+// ships it), but accepting any id from the body would let a caller subscribe
+// to any price on the Stripe account, e.g. a cheap test one.
+export const SUBSCRIPTION_PRICE_IDS: readonly string[] = ['price_1SB1Z5EWdjhfESjTMMkvskxv'];
 
-  if (!userId) {
-    return res.status(400).json({ error: 'User ID is required' });
+// Set by requireAuth from the verified ID token.
+const getCallerUid = (req: Request): string | undefined => (req as any).user?.uid;
+
+export const createCheckoutSession = async (req: Request, res: Response) => {
+  const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
+  const uid = getCallerUid(req);
+
+  if (!uid) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  // The webhook writes the subscription to users/{metadata.userId}, so that id
+  // must be the caller's own. A different body userId is refused, not ignored.
+  if (req.body?.userId !== undefined && req.body.userId !== uid) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  const priceId: unknown = req.body?.priceId;
+  if (typeof priceId !== 'string' || !SUBSCRIPTION_PRICE_IDS.includes(priceId)) {
+    return res.status(400).json({ error: 'Unknown price' });
   }
 
   try {
@@ -34,31 +52,44 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
       success_url: `${YOUR_DOMAIN}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${YOUR_DOMAIN}/cancel`,
       metadata: {
-        userId: userId,
+        userId: uid,
       },
     });
 
     res.status(200).json({ url: session.url });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error creating checkout session:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to create checkout session' });
   }
 };
 
 export const createPortalSession = async (req: Request, res: Response) => {
-  const { customerId } = req.body;
   const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
+  const uid = getCallerUid(req);
+
+  if (!uid) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
 
   try {
+    // The customer comes from the caller's own profile (written by the webhook),
+    // never from the request body.
+    const snap = await getDb().collection('users').doc(uid).get();
+    const customerId: unknown = snap.exists ? snap.data()?.stripeCustomerId : undefined;
+
+    if (typeof customerId !== 'string' || !customerId) {
+      return res.status(404).json({ error: 'No subscription' });
+    }
+
     const session = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: `${YOUR_DOMAIN}/profile`,
     });
 
     res.status(200).json({ url: session.url });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error creating customer portal session:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Failed to create portal session' });
   }
 };
 
@@ -73,7 +104,7 @@ export const stripeWebhook = async (req: Request, res: Response) => {
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  const db = getFirestore();
+  const db = getDb();
 
   switch (event.type) {
     case 'checkout.session.completed':
