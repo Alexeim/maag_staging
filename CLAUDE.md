@@ -162,7 +162,7 @@ publication date.
   rest of the file. That produced 108 false errors in 8 files. Same behaviour
   in Alpine, modifiers included. https://github.com/alpinejs/alpine/discussions/3835
 - `ClientRouter` is opt-in per page (`useClientRouter` in
-  `src/layouts/Layout.astro`, default `false`). Don't assume view transitions
+  `src/Layouts/Layout.astro`, default `false`). Don't assume view transitions
   are active.
 - **Do not add getters or setters to any `*Logic.ts`.** The lazy loader merges
   the loaded module with a bare `Object.assign`, which copies values but not
