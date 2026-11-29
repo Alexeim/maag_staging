@@ -16,7 +16,7 @@ steps:
   - '--build-arg=PUBLIC_ALGOLIA_APP_ID=IS5SOWASMH'
   - '--build-arg=PUBLIC_ALGOLIA_SEARCH_KEY=2a7885098386996663b7e62bc7291fc1'
   - '--build-arg=PUBLIC_ALGOLIA_INDEX_NAME=maag_materials_dev'
-  - '--build-arg=STRIPE_PUBLISHABLE_KEY=pk_test_51SB1X6EWdjhfESjTJd5PqS6m341Xqf2P1YAM46elGxauEVJe8ZPdO03lXi8pSQ4J44nw7DZ4qO83zQxeh2x1uFCS00f6jTVK4z'
+  - '--build-arg=PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_51OJ4tgEwateqTjmm9LGsjUlLb2qj6s17uo1GGBuplbraUoGeghYDQSOOzs8jArjMu5H54Mq8jxhYzDzKjiAHCK2x00nr4FrZ5U'
   - '.'
 images:
 - 'gcr.io/maag-60419/maag-frontend:latest'

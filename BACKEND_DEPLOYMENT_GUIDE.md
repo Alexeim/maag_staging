@@ -102,11 +102,19 @@ gcloud run deploy maag-api \
   --platform managed \
   --region europe-west9 \
   --allow-unauthenticated \
-  --set-env-vars="FRONTEND_URL=https://maag-frontend-953634001415.europe-west9.run.app" \
+  --set-env-vars="FRONTEND_URL=https://maag-frontend-953634001415.europe-west9.run.app,STRIPE_DONATION_PRODUCT_ID=prod_VfiUqaNiLva6JK" \
   --set-secrets="FIREBASE_CONFIG_JSON=FIREBASE_CONFIG_JSON:latest,STRIPE_SECRET_KEY=STRIPE_SECRET_KEY:latest,STRIPE_WEBHOOK_SECRET=STRIPE_WEBHOOK_SECRET:latest"
 ```
 The `--set-secrets` flag is the magic that connects our running container to Secret Manager.
 Besides the Firebase key, it mounts the two Stripe secrets the payment routes need.
+
+**Donations: `STRIPE_DONATION_PRODUCT_ID` (added 2026-11-29).** The live Stripe
+product the donation routes charge against (`prod_VfiUqaNiLva6JK`, account
+Maag France). It is an id, not a secret, so it is passed in `--set-env-vars` above,
+not through Secret Manager. Change it there, **not** by hand in the Cloud Run
+console: `--set-env-vars` removes all existing environment variables first
+(`gcloud run deploy --help`), so the next `deploy:prod` would drop a value
+added in the console. Locally it lives in `server/.env`.
 
 **B. `server/package.json`:**
 A simple `npm` script is added to execute the deploy script.
