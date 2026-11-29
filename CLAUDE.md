@@ -90,22 +90,75 @@ Only things that are non-obvious or that I have already got wrong here.
 
 ## Stripe (2026-11-29)
 
-- `server/src/controllers/stripeController.ts`, routes under `/stripe`.
-  Session routes sit behind `requireAuth` and take the user **only from the
-  token**: checkout puts the token uid in `metadata.userId` (a different body
-  `userId` → 403), portal reads `stripeCustomerId` from `users/{uid}`. Never
-  take a user, customer or amount from the request body.
+`server/src/controllers/stripeController.ts`, routes under `/stripe`
+(`stripeRoutes.ts`). Live account Maag France; API `2025-08-27.basil`.
+
+**Content subscription (paid access) and portal**
+- `create-checkout-session` / `create-portal-session` sit behind
+  `requireAuth` and take the user **only from the token**: checkout puts the
+  token uid in `metadata.userId` (a different body `userId` → 403) and reuses
+  the profile's `stripeCustomerId`; portal reads `stripeCustomerId` from
+  `users/{uid}`. Never take a user, customer or amount from the request body.
 - Prices are whitelisted in `SUBSCRIPTION_PRICE_IDS`; anything else → 400.
-- API `2025-08-27.basil`: `current_period_end` lives on the subscription
-  **item** (`items.data[0]`), not on the subscription. Reading it from the
-  subscription gives `undefined`, and Firestore rejects `undefined` — that
-  broke every renewal until `8b9bb788`.
-- The webhook is one handler per event (`handleEvent`). The
-  `checkout.session.completed` handler assumes a **subscription**: a session
-  without `metadata.userId` or `subscription` is answered 400, which makes
-  Stripe retry. Any other checkout (e.g. a one-off payment) needs its own
-  branch before it goes live.
-- Tests: `server/tests/stripeSessions.test.ts` (Stripe and Firestore mocked).
+- `current_period_end` lives on the subscription **item** (`items.data[0]`),
+  not on the subscription. Reading it from the subscription gives
+  `undefined`, and Firestore rejects `undefined` — that broke every renewal
+  until `8b9bb788`.
+
+**Webhook** (`stripeWebhook`, one handler per event in `handleEvent`)
+- Bad signature (`constructEvent` throws) → **400**. A real failure while
+  handling (Firestore write, `subscriptions.retrieve`) → **500**, so Stripe
+  retries. Every other signed event → **200**, including the ones a handler
+  skips and event types we do not handle: the live account also carries
+  unrelated sales (event tickets, WordPress.com), and a non-2xx makes Stripe
+  retry for days.
+- `checkout.session.completed` writes `users/{uid}` only for
+  `mode: 'subscription'` with `metadata.userId` and no `kind: 'donation'` on
+  the Session or on the retrieved Subscription; otherwise log + 200.
+- `customer.subscription.updated` / `.deleted` change `users/{uid}` only when
+  the subscription has no donation marker, the customer matches a user, and
+  `subscription.id` equals that profile's `stripeSubscriptionId`; otherwise
+  log + 200.
+- **Donation events never change the paid-access fields in `users/{uid}`**,
+  even on a customer that also has a content subscription.
+
+**Donations** (anyone may donate; no Firestore write when creating a session)
+- `POST /stripe/donations/payment-intent` — one-off, wallets (Express
+  Checkout Element) in our modal; returns `{ clientSecret }`.
+- `POST /stripe/donations/checkout` — one-off, card, hosted Checkout
+  (`mode: 'payment'`, `submit_type: 'donate'`, `price_data` on
+  `STRIPE_DONATION_PRODUCT_ID`); returns `{ url }`.
+- `POST /stripe/donations/monthly-checkout` — hosted Checkout,
+  `mode: 'subscription'`, fixed **9 €/month** (`DONATION_MONTHLY_PRICE_ID`,
+  deliberately not in `SUBSCRIPTION_PRICE_IDS`); the body is not read;
+  returns `{ url }`.
+- One-off amount: a JSON integer of euros, **1..1000**, anything else → 400
+  (`server/src/utils/donationAmount.ts`). Presets 5 / 10 / 100 are UI only.
+- uid: `optionalAuth` (`server/src/middleware/auth.ts`) — from a verified
+  Firebase token only; no or invalid token → anonymous donation, never 401;
+  a body `userId` is never read.
+- Metadata `{ kind: 'donation', interval: 'one_off' | 'monthly', productId,
+  userId? }` goes on: the PaymentIntent (wallets); the PaymentIntent Checkout
+  creates, via `payment_intent_data.metadata` (one-off card); the Session
+  **and** the Subscription, via `metadata` + `subscription_data.metadata`
+  (monthly).
+- Recording donations in Firestore `donations` (`payment_intent.succeeded`
+  for one-off, `invoice.paid` for monthly) is **not implemented yet**.
+- Rate limit: one `express-rate-limit` instance (8.7.4, pinned) shared by the
+  three routes, **5 requests / 10 min / IP**, placed **before**
+  `optionalAuth`, 429 when exceeded (`server/src/middleware/rateLimit.ts`).
+  Counters are in memory: the limit holds per Cloud Run instance.
+- `app.set('trust proxy', 1)` (`server/src/index.ts`) assumes exactly one
+  proxy (Cloud Run's front end) in front of Express. **Still to be confirmed
+  on the deployed service**; the check is in the comment there. Never `true`:
+  that takes the client-written leftmost `X-Forwarded-For` entry.
+- Config: `STRIPE_DONATION_PRODUCT_ID` (`server/.env`, `--set-env-vars` in
+  `server/deploy.sh`); frontend `PUBLIC_STRIPE_PUBLISHABLE_KEY` (build arg).
+
+**Tests** (Stripe and Firebase mocked): `server/tests/stripeSessions.test.ts`
+(content subscription, portal, webhook), `server/tests/stripeDonations.test.ts`
+(donation routes through the real router, rate limit, `X-Forwarded-For`),
+`server/tests/donationAmount.test.ts` (amount rule).
 
 ## Two read models — this is the important one
 
