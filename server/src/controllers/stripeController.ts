@@ -2,6 +2,13 @@
 import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { getDb } from '../services/firebase';
+import {
+  DONATION_CURRENCY,
+  DONATION_MAX_EUR,
+  DONATION_MIN_EUR,
+  eurosToCents,
+  parseDonationAmountEuros,
+} from '../utils/donationAmount';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-08-27.basil',
@@ -12,7 +19,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 // to any price on the Stripe account, e.g. a cheap test one.
 export const SUBSCRIPTION_PRICE_IDS: readonly string[] = ['price_1SB1Z5EWdjhfESjTMMkvskxv'];
 
-// Set by requireAuth from the verified ID token.
+// Set by requireAuth / optionalAuth from the verified ID token.
 const getCallerUid = (req: Request): string | undefined => (req as any).user?.uid;
 
 // The caller's Stripe customer, as the webhook stored it on their own profile.
@@ -93,6 +100,103 @@ export const createPortalSession = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error creating customer portal session:', error);
     res.status(500).json({ error: 'Failed to create portal session' });
+  }
+};
+
+// --- One-off donations -----------------------------------------------------
+// Anyone may donate (optionalAuth): when the caller is signed in, the uid comes
+// from the verified token only. The body is read for `amount` and nothing else.
+// Every donation PaymentIntent carries { kind: 'donation' }: the webhook uses it
+// to tell donations from content subscriptions and from unrelated sales.
+
+type DonationMetadata = {
+  kind: 'donation';
+  interval: 'one_off';
+  productId: string;
+  userId?: string;
+};
+
+const donationMetadata = (productId: string, uid: string | undefined): DonationMetadata => ({
+  kind: 'donation',
+  interval: 'one_off',
+  productId,
+  ...(uid ? { userId: uid } : {}),
+});
+
+const getDonationProductId = (): string | undefined => process.env.STRIPE_DONATION_PRODUCT_ID || undefined;
+
+const AMOUNT_ERROR = `Amount must be a whole number of euros from ${DONATION_MIN_EUR} to ${DONATION_MAX_EUR}.`;
+
+// Wallets (Apple Pay / Google Pay / Link) in our modal: the Express Checkout
+// Element confirms this PaymentIntent in the browser with its client secret.
+export const createDonationPaymentIntent = async (req: Request, res: Response) => {
+  const euros = parseDonationAmountEuros(req.body?.amount);
+  if (euros === null) {
+    return res.status(400).json({ error: AMOUNT_ERROR });
+  }
+
+  const productId = getDonationProductId();
+  if (!productId) {
+    console.error('STRIPE_DONATION_PRODUCT_ID is not set.');
+    return res.status(500).json({ error: 'Donations are not configured' });
+  }
+
+  try {
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: eurosToCents(euros),
+      currency: DONATION_CURRENCY,
+      automatic_payment_methods: { enabled: true },
+      metadata: donationMetadata(productId, getCallerUid(req)),
+    });
+
+    res.status(200).json({ clientSecret: paymentIntent.client_secret });
+  } catch (error) {
+    console.error('Error creating donation payment intent:', error);
+    res.status(500).json({ error: 'Failed to create payment' });
+  }
+};
+
+// Card: hosted Stripe Checkout, so a card number is never typed on our site.
+export const createDonationCheckout = async (req: Request, res: Response) => {
+  const euros = parseDonationAmountEuros(req.body?.amount);
+  if (euros === null) {
+    return res.status(400).json({ error: AMOUNT_ERROR });
+  }
+
+  const productId = getDonationProductId();
+  if (!productId) {
+    console.error('STRIPE_DONATION_PRODUCT_ID is not set.');
+    return res.status(500).json({ error: 'Donations are not configured' });
+  }
+
+  const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      submit_type: 'donate',
+      locale: 'ru',
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: DONATION_CURRENCY,
+            unit_amount: eurosToCents(euros),
+            product: productId,
+          },
+        },
+      ],
+      // The webhook records one-off donations from payment_intent.succeeded,
+      // so the marker goes on the PaymentIntent Checkout creates.
+      payment_intent_data: { metadata: donationMetadata(productId, getCallerUid(req)) },
+      success_url: `${YOUR_DOMAIN}/donate/thanks`,
+      cancel_url: `${YOUR_DOMAIN}/donate`,
+    });
+
+    res.status(200).json({ url: session.url });
+  } catch (error) {
+    console.error('Error creating donation checkout session:', error);
+    res.status(500).json({ error: 'Failed to create checkout session' });
   }
 };
 

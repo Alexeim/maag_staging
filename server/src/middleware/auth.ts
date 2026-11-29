@@ -17,6 +17,26 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
   }
 };
 
+// Like requireAuth, but never refuses: a valid Bearer ID token sets req.user,
+// anything else (no token, expired, invalid) leaves the request anonymous.
+// For routes anyone may use, where signing in only attaches the uid (donations):
+// a stale token must not block a payment, and req.user is still set only from
+// a token Firebase verified, never from the request body.
+export const optionalAuth = async (req: Request, _res: Response, next: NextFunction) => {
+  const token = req.headers.authorization?.split('Bearer ')[1];
+
+  if (token) {
+    try {
+      const decoded = await getAuth().verifyIdToken(token);
+      (req as any).user = decoded;
+    } catch {
+      // Treated as anonymous on purpose, see above.
+    }
+  }
+
+  next();
+};
+
 // Like requireAuth, but also loads the caller's role from Firestore and
 // rejects anyone who is not an admin. Accepts either a Bearer ID token
 // (browser calls) or an X-Session-Cookie header carrying the Firebase

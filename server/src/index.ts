@@ -21,6 +21,19 @@ import dashboardRoutes from './routes/dashboardRoutes';
 const app = express();
 const port = process.env.PORT || 3000;
 
+// trust proxy = 1 assumes exactly ONE trusted proxy in front of Express: the
+// browser calls this API directly at *.run.app, and Cloud Run's front end is
+// expected to append the caller's address as the last X-Forwarded-For entry.
+// Express then takes req.ip from that last entry, not from the leftmost one a
+// client can write itself (`true` would do that and let anyone dodge the
+// per-IP rate limit on the donation routes).
+// NOT YET CONFIRMED on the deployed service. To confirm: send six requests to
+// POST /stripe/donations/payment-intent with {"amount":0} (400, no Stripe call),
+// each with a different fake X-Forwarded-For; the 6th must get 429.
+// A load balancer or a Firebase Hosting rewrite in front of the API would add
+// a hop and change this number.
+app.set('trust proxy', 1);
+
 // Browser origins allowed to call this API. Non-browser callers (Astro SSR,
 // curl, Stripe webhooks) send no Origin header and are always allowed.
 const allowedOrigins = new Set(
