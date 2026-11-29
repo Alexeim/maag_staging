@@ -41,9 +41,10 @@ const fake = vi.hoisted(() => {
             const docs = Object.entries(state.users)
               .filter(([, data]) => data[field] === value)
               .slice(0, 1)
-              .map(([id]) => ({
+              .map(([id, data]) => ({
                 id,
-                ref: { update: (data: Record<string, unknown>) => update(id, data) },
+                data: () => data,
+                ref: { update: (patch: Record<string, unknown>) => update(id, patch) },
               }));
             return { empty: docs.length === 0, docs };
           },
@@ -198,7 +199,11 @@ test("portal opens the caller's own customer, not the one in the body", async ()
 });
 
 test('subscription update stores the period end from the subscription item', async () => {
-  fake.state.users.u1 = { stripeCustomerId: 'cus_1', stripeSubscriptionStatus: 'active' };
+  fake.state.users.u1 = {
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: 'sub_1',
+    stripeSubscriptionStatus: 'active',
+  };
 
   const res = await call(stripeWebhook, {
     headers: { 'stripe-signature': 'sig' },
@@ -206,6 +211,7 @@ test('subscription update stores the period end from the subscription item', asy
       type: 'customer.subscription.updated',
       data: {
         object: {
+          id: 'sub_1',
           customer: 'cus_1',
           status: 'past_due',
           items: { data: [{ price: { id: PRICE }, current_period_end: 1_800_000_000 }] },
@@ -233,7 +239,7 @@ test('subscription deletion clears the subscription fields', async () => {
 
   const res = await call(stripeWebhook, {
     headers: { 'stripe-signature': 'sig' },
-    body: { type: 'customer.subscription.deleted', data: { object: { customer: 'cus_1' } } },
+    body: { type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', customer: 'cus_1' } } },
   });
 
   expect(res.status).toBe(200);
@@ -419,4 +425,51 @@ test('a subscription event for a customer we do not know gets 200', async () => 
   expect(updated.status).toBe(200);
   expect(deleted.status).toBe(200);
   expect(fake.state.users).toEqual(before);
+});
+
+test('another subscription of the same customer gets 200 and leaves the profile alone', async () => {
+  seedSubscriber();
+  const before = snapshot();
+  // Same customer as the content subscription, no donation marker.
+  const other = {
+    id: 'sub_other',
+    customer: 'cus_1',
+    status: 'past_due',
+    metadata: {},
+    items: { data: [{ price: { id: 'price_other' }, current_period_end: 1_900_000_000 }] },
+  };
+
+  const updated = await webhook({ type: 'customer.subscription.updated', data: { object: other } });
+  const deleted = await webhook({
+    type: 'customer.subscription.deleted',
+    data: { object: { ...other, status: 'canceled' } },
+  });
+
+  expect(updated.status).toBe(200);
+  expect(deleted.status).toBe(200);
+  expect(fake.state.users).toEqual(before);
+});
+
+test('the content subscription itself still updates the profile', async () => {
+  seedSubscriber();
+
+  const res = await webhook({
+    type: 'customer.subscription.updated',
+    data: {
+      object: {
+        id: 'sub_content',
+        customer: 'cus_1',
+        status: 'past_due',
+        metadata: {},
+        items: { data: [{ price: { id: PRICE }, current_period_end: 1_900_000_000 }] },
+      },
+    },
+  });
+
+  expect(res.status).toBe(200);
+  expect(fake.state.users.u1).toMatchObject({
+    stripeSubscriptionId: 'sub_content',
+    stripeSubscriptionStatus: 'past_due',
+    stripeCurrentPeriodEnd: 1_900_000_000,
+  });
 });

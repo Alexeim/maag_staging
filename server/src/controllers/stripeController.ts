@@ -122,6 +122,14 @@ const findUserByCustomerId = async (customerId: string) => {
   return snapshot.empty ? undefined : snapshot.docs[0];
 };
 
+// A Stripe customer can carry several subscriptions (another one created in
+// the Dashboard, a future product); the profile tracks exactly one, the one
+// checkout.session.completed stored. Only that one may change the profile.
+const isProfileSubscription = (
+  userDoc: { data: () => Record<string, unknown> | undefined },
+  subscriptionId: string,
+): boolean => userDoc.data()?.stripeSubscriptionId === subscriptionId;
+
 // Only a content subscription of ours writes to users/{uid}: a subscription-mode
 // session we created, carrying the uid. One-off payments, donations and other
 // sales on the account are acknowledged and left alone.
@@ -189,6 +197,9 @@ const handleSubscriptionUpdated = async (subscription: Stripe.Subscription): Pro
     if (!userDoc) {
       return ignore(`no user with stripeCustomerId ${customerId} (subscription ${subscription.id}).`);
     }
+    if (!isProfileSubscription(userDoc, subscription.id)) {
+      return ignore(`subscription ${subscription.id} is not the one on user ${userDoc.id}.`);
+    }
 
     const item = subscription.items.data[0];
     await userDoc.ref.update({
@@ -219,6 +230,9 @@ const handleSubscriptionDeleted = async (subscription: Stripe.Subscription): Pro
     const userDoc = await findUserByCustomerId(customerId);
     if (!userDoc) {
       return ignore(`no user with stripeCustomerId ${customerId} (subscription ${subscription.id}).`);
+    }
+    if (!isProfileSubscription(userDoc, subscription.id)) {
+      return ignore(`subscription ${subscription.id} is not the one on user ${userDoc.id}.`);
     }
 
     // Clean up all subscription-related fields, not just the status
