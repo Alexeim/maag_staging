@@ -15,6 +15,13 @@ export const SUBSCRIPTION_PRICE_IDS: readonly string[] = ['price_1SB1Z5EWdjhfESj
 // Set by requireAuth from the verified ID token.
 const getCallerUid = (req: Request): string | undefined => (req as any).user?.uid;
 
+// The caller's Stripe customer, as the webhook stored it on their own profile.
+const getOwnCustomerId = async (uid: string): Promise<string | undefined> => {
+  const snap = await getDb().collection('users').doc(uid).get();
+  const customerId: unknown = snap.exists ? snap.data()?.stripeCustomerId : undefined;
+  return typeof customerId === 'string' && customerId ? customerId : undefined;
+};
+
 export const createCheckoutSession = async (req: Request, res: Response) => {
   const YOUR_DOMAIN = process.env.FRONTEND_URL || 'http://localhost:4321';
   const uid = getCallerUid(req);
@@ -35,7 +42,11 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
   }
 
   try {
+    // Reuse the caller's existing Stripe customer, so a resubscription keeps
+    // its invoice history in one portal instead of creating a new customer.
+    const customerId = await getOwnCustomerId(uid);
     const session = await stripe.checkout.sessions.create({
+      ...(customerId ? { customer: customerId } : {}),
       line_items: [
         {
           price: priceId,
@@ -66,12 +77,10 @@ export const createPortalSession = async (req: Request, res: Response) => {
   }
 
   try {
-    // The customer comes from the caller's own profile (written by the webhook),
-    // never from the request body.
-    const snap = await getDb().collection('users').doc(uid).get();
-    const customerId: unknown = snap.exists ? snap.data()?.stripeCustomerId : undefined;
+    // The customer comes from the caller's own profile, never from the body.
+    const customerId = await getOwnCustomerId(uid);
 
-    if (typeof customerId !== 'string' || !customerId) {
+    if (!customerId) {
       return res.status(404).json({ error: 'No subscription' });
     }
 

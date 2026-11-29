@@ -46,8 +46,8 @@ const fake = vi.hoisted(() => {
       }),
     }),
   };
-  const checkoutCreate = vi.fn(async () => ({ url: 'https://checkout.test/session' }));
-  const portalCreate = vi.fn(async () => ({ url: 'https://portal.test/session' }));
+  const checkoutCreate = vi.fn(async (_params: Record<string, unknown>) => ({ url: 'https://checkout.test/session' }));
+  const portalCreate = vi.fn(async (_params: Record<string, unknown>) => ({ url: 'https://portal.test/session' }));
   // The test passes the event itself as the request body.
   const constructEvent = vi.fn((body: unknown) => body);
   return { state, db, checkoutCreate, portalCreate, constructEvent };
@@ -136,6 +136,25 @@ test('checkout tags the session with the token uid', async () => {
       metadata: { userId: 'u1' },
     }),
   );
+});
+
+test('checkout reuses the caller\'s existing Stripe customer', async () => {
+  fake.state.users.u1 = { stripeCustomerId: 'cus_own' };
+
+  const res = await call(createCheckoutSession, { uid: 'u1', body: { priceId: PRICE } });
+
+  expect(res.status).toBe(200);
+  expect(fake.checkoutCreate).toHaveBeenCalledWith(
+    expect.objectContaining({ customer: 'cus_own', metadata: { userId: 'u1' } }),
+  );
+});
+
+test('checkout for a first-time subscriber lets Stripe create the customer', async () => {
+  fake.state.users.u1 = { firstName: 'Anna' };
+
+  await call(createCheckoutSession, { uid: 'u1', body: { priceId: PRICE } });
+
+  expect(fake.checkoutCreate.mock.calls[0]?.[0]).not.toHaveProperty('customer');
 });
 
 test('portal without a signed-in user is refused', async () => {
