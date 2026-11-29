@@ -1,0 +1,81 @@
+---
+// Donation modal opened by the navbar "Поддержать" link (desktop and mobile,
+// see src/lib/donate/donateModal.ts). Rendered by Layout on every page except
+// /donate*, where the form is the page itself.
+//
+// A native <dialog> opened with showModal(): the browser closes it on Escape
+// and keeps focus inside it. ModalShell.astro is not used: it relies on
+// DaisyUI classes, and this project has no DaisyUI.
+//
+// The form (DonateForm.astro) sits in <template x-if="opened">: nothing of it,
+// neither donateLogic.ts nor Stripe.js, loads before the first opening, and
+// since `opened` never goes back to false, reopening shows the same form.
+// View state lives in this local x-data, not in a *Logic.ts (CLAUDE.md).
+import { X } from "@lucide/astro";
+import DonateForm from "@/components/donate/DonateForm.astro";
+import { DONATE_TEXT } from "@/lib/i18n/donate";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+import { DONATE_MODAL_ID } from "@/lib/donate/donateModal";
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const text = DONATE_TEXT[locale];
+const titleId = `${DONATE_MODAL_ID}-title`;
+---
+
+<!-- x-on:open-donate-modal.window: OPEN_DONATE_MODAL_EVENT in donateModal.ts. -->
+<div
+  x-data="{
+    opened: false,
+    opener: null,
+    open(opener) {
+      this.opener = opener ?? document.activeElement;
+      this.opened = true;
+      if (!this.$refs.dialog.open) this.$refs.dialog.showModal();
+      document.documentElement.classList.add('overflow-hidden');
+    },
+    onClose() {
+      document.documentElement.classList.remove('overflow-hidden');
+      // Back to the link that opened it; if that link is hidden by now (the
+      // mobile menu closes on click), to the mobile menu button.
+      const target = [this.opener, document.querySelector('[aria-controls=mobile-menu]')]
+        .find((el) => el && el.isConnected && el.offsetParent !== null);
+      this.opener = null;
+      target?.focus();
+    },
+  }"
+  x-on:open-donate-modal.window="open($event.detail?.opener)"
+>
+  <dialog
+    id={DONATE_MODAL_ID}
+    x-ref="dialog"
+    aria-labelledby={titleId}
+    x-on:close="onClose()"
+    x-on:click="if ($event.target === $el) $el.close()"
+    class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[640px] overflow-y-auto rounded-xl bg-base-100 p-0 text-base-content shadow-xl backdrop:bg-black/50"
+  >
+    <!-- A click outside this box lands on the <dialog> itself (the backdrop). -->
+    <div class="relative px-6 py-8 sm:px-10">
+      <button
+        type="button"
+        class="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full text-base-content/70 transition hover:bg-base-200 hover:text-base-content cursor-pointer"
+        aria-label={text.close}
+        x-on:click="$refs.dialog.close()"
+      >
+        <X class="h-5 w-5" aria-hidden="true" />
+      </button>
+
+      <h2 id={titleId} class="mb-3 pr-10 font-old_standard text-2xl sm:text-3xl">{text.heading}</h2>
+      <p class="mb-8 font-inter text-base-content/70">{text.intro}</p>
+
+      <template x-if="opened">
+        <div>
+          <DonateForm locale={locale} idPrefix={DONATE_MODAL_ID} />
+        </div>
+      </template>
+    </div>
+  </dialog>
+</div>

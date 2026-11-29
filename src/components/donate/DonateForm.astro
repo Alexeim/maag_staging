@@ -1,0 +1,164 @@
+---
+// The donation form, shared by the /donate page and the navbar modal
+// (DonateModal.astro): one-off (5 / 10 / 100 EUR or a whole amount 1..1000,
+// card via hosted Checkout or Apple Pay / Google Pay right here) and monthly
+// 9 EUR (hosted Checkout). Logic: donateLogic.ts via $lazy('donate'), which
+// also loads Stripe.js, only once this form is rendered.
+// Texts: src/lib/i18n/donate.ts.
+import { MONTHLY_DONATION_EUR } from "@/components/donate/donateLogic";
+import { DONATE_TEXT } from "@/lib/i18n/donate";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
+
+interface Props {
+  locale?: Locale;
+  // Prefix for the ids inside the form, unique per instance on a page.
+  idPrefix?: string;
+}
+
+const { locale = DEFAULT_LOCALE, idPrefix = "donate" } = Astro.props;
+const text = DONATE_TEXT[locale];
+const oneOffId = `${idPrefix}-one-off`;
+const monthlyId = `${idPrefix}-monthly`;
+
+// Stripe's no-code customer portal: a monthly donor signs in by email there
+// to cancel or change the card. Not an API call, just a link.
+const MONTHLY_PORTAL_URL =
+  "https://billing.stripe.com/p/login/9B6cN55BtaiV7xpdFi1ZS00";
+
+// Handed to the Alpine logic: error messages and Stripe Elements locale for
+// the page's language, and the thank-you path. That path is not localized:
+// /fr/donate/thanks does not exist yet, so French pages use /donate/thanks.
+const lazyState = JSON.stringify({
+  errors: text.errors,
+  locale,
+  thanksPath: "/donate/thanks",
+});
+
+const buttonClass =
+  "inline-flex h-11 items-center justify-center rounded-lg border px-4 font-inter text-sm transition disabled:cursor-wait disabled:opacity-60 cursor-pointer";
+---
+
+<noscript>
+  <p class="font-inter text-error">{text.noscript}</p>
+</noscript>
+
+<div x-data={`$lazy('donate', ${lazyState})`}>
+  <!-- Rendered only once the logic has loaded, so the skeleton stays untouched. -->
+  <template x-if="!isLazyLoading">
+    <div class="grid gap-12">
+      <section class="grid gap-5" aria-labelledby={oneOffId}>
+        <h2 id={oneOffId} class="font-inter text-lg font-semibold">
+          {text.oneOffHeading}
+        </h2>
+
+        <div
+          class="flex flex-wrap gap-3"
+          role="group"
+          aria-label={text.amountGroupLabel}
+        >
+          <template x-for="euros in presets" x-bind:key="euros">
+            <button
+              type="button"
+              class={buttonClass}
+              x-bind:class="isSelected(euros) ? 'border-base-content bg-base-content text-base-100' : 'border-base-300 hover:border-base-content/40'"
+              x-bind:aria-pressed="isSelected(euros).toString()"
+              x-bind:disabled="isLocked()"
+              x-on:click="selectPreset(euros)"
+              x-text="`${euros} €`"
+            ></button>
+          </template>
+          <button
+            type="button"
+            class={buttonClass}
+            x-bind:class="isSelected('custom') ? 'border-base-content bg-base-content text-base-100' : 'border-base-300 hover:border-base-content/40'"
+            x-bind:aria-pressed="isSelected('custom').toString()"
+            x-bind:disabled="isLocked()"
+            x-on:click="selectCustom(); $nextTick(() => $refs.customAmount?.focus())"
+          >
+            {text.customAmount}
+          </button>
+        </div>
+
+        <label
+          class="grid max-w-[240px] gap-2"
+          x-show="isSelected('custom')"
+        >
+          <span class="font-inter text-sm text-base-content/60">
+            {text.customAmountLabel}
+          </span>
+          <input
+            x-ref="customAmount"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="off"
+            x-model="customInput"
+            x-on:input="onCustomInput()"
+            x-on:keydown.enter.prevent="payOneOff()"
+            x-bind:disabled="isLocked()"
+            class="h-11 w-full rounded-lg border border-base-300 bg-base-100 px-4 font-inter text-base outline-none focus:border-base-content/40"
+          />
+        </label>
+
+        <!-- Apple Pay / Google Pay. Stripe renders the buttons into the
+             inner div (mounted once, by x-init); hidden while a custom
+             amount is invalid or after a payment whose outcome is unknown. With no wallet on the device or no
+             Stripe.js, nothing shows here and the card button below works. -->
+        <div class="grid gap-3" x-show="oneOffAmount() !== null && !paymentOutcomeUnknown">
+          <div class="max-w-[360px]" x-init="mountWallets($el)"></div>
+          <p
+            class="font-inter text-sm text-base-content/60"
+            x-show="walletsAvailable"
+          >
+            {text.walletsOr}
+          </p>
+        </div>
+
+        <div>
+          <button
+            type="button"
+            class={`${buttonClass} border-base-content bg-base-content text-base-100 hover:bg-base-content/90`}
+            x-bind:disabled="isLocked()"
+            x-on:click="payOneOff()"
+          >
+            <span x-show="!isSubmitting">{text.payByCard}</span>
+            <span x-show="isSubmitting">{text.opening}</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="grid gap-5" aria-labelledby={monthlyId}>
+        <h2 id={monthlyId} class="font-inter text-lg font-semibold">
+          {text.monthlyHeading}
+        </h2>
+        <p class="font-inter text-base-content/70">
+          {text.monthlyLine(MONTHLY_DONATION_EUR)}
+        </p>
+        <div>
+          <button
+            type="button"
+            class={`${buttonClass} border-base-content hover:bg-maag-beige`}
+            x-bind:disabled="isLocked()"
+            x-on:click="payMonthly()"
+          >
+            <span x-show="!isSubmitting">{text.monthlyButton}</span>
+            <span x-show="isSubmitting">{text.opening}</span>
+          </button>
+        </div>
+        <p class="font-inter text-sm text-base-content/60">
+          {text.monthlyManagePrompt}
+          <a class="underline" href={MONTHLY_PORTAL_URL} rel="noopener">
+            {text.monthlyManageLink}
+          </a>
+        </p>
+      </section>
+
+      <p
+        class="font-inter text-error"
+        role="alert"
+        x-show="errorMessage !== ''"
+        x-text="errorMessage"
+      ></p>
+    </div>
+  </template>
+</div>

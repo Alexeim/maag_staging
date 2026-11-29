@@ -34,6 +34,8 @@ export interface DonateText {
   monthlyManagePrompt: string;
   monthlyManageLink: string;
   errors: DonateErrorText;
+  // Close button of the navbar modal (DonateModal.astro).
+  close: string;
   thanks: {
     title: string;
     note: string;
@@ -68,6 +70,7 @@ const RU: DonateText = {
     outcomeUnknown:
       "Связь прервалась во время оплаты, и мы не знаем, прошёл ли платёж. Прежде чем платить снова, проверьте почту и банковскую выписку.",
   },
+  close: "Закрыть",
   thanks: {
     title: "Спасибо за поддержку",
     // Anyone can open the page directly and nothing on it checks a payment:

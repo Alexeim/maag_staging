@@ -6,6 +6,8 @@ import InstagramLogo from "@/assets/social/new/instagram-svgrepo-com.svg";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import AuthModal from "../components/auth/AuthModal.astro";
+import DonateModal from "@/components/donate/DonateModal.astro";
+import { DONATE_PATH, OPEN_DONATE_MODAL_ON_CLICK, isDonatePath } from "@/lib/donate/donateModal";
 import Toast from "../components/common/Toast.astro";
 import ConfirmationModal from "../components/common/ConfirmationModal.astro";
 import StructuredData from "../components/seo/StructuredData.astro";
@@ -82,6 +84,9 @@ const description =
 const documentTitle = buildDocumentTitle(title);
 const navbarText = NAVBAR_TEXT[locale];
 const navHref = (path: string) => localizePath(path, locale);
+// /donate* is the form itself: no second copy in a modal there, and the
+// navbar link then simply navigates (OPEN_DONATE_MODAL_ON_CLICK).
+const showDonateModal = !isDonatePath(Astro.originPathname);
 // Alpine controls visibility from the current profile, including after login.
 const languageSwitch = { locale, links: buildLanguageLinks(Astro.originPathname) };
 // "/news/" → "/news". The site answers both forms (Astro's default
@@ -261,6 +266,13 @@ const allStructuredData = [
         >
           <a href={navHref("/about")}>{navbarText.about}</a>
         </li>
+        <li
+          class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
+        >
+          <!-- Not localized: /fr/donate does not exist yet. A plain click
+               opens the donation modal; the list's click closes the menu. -->
+          <a href={DONATE_PATH} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{navbarText.donate}</a>
+        </li>
       </ul>
 
       <!-- Bottom Section -->
@@ -312,6 +324,7 @@ const allStructuredData = [
 
     <!-- Global Modals and Toasts -->
     <AuthModal locale={locale} />
+    {showDonateModal && <DonateModal locale={locale} />}
     <Toast />
     <ConfirmationModal />
     <CookieConsent />

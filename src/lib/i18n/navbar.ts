@@ -7,6 +7,8 @@ export interface NavbarText {
   paris: string;
   calendar: string;
   about: string;
+  // Opens the donation modal (href /donate as a fallback).
+  donate: string;
   signIn: string;
   signOut: string;
   openMenu: string;
@@ -19,6 +21,7 @@ export const NAVBAR_TEXT: Record<Locale, NavbarText> = {
     paris: "Париж",
     calendar: "Календарь",
     about: "О проекте",
+    donate: "Поддержать",
     signIn: "Войти",
     signOut: "Выйти",
     openMenu: "Открыть меню",
@@ -29,6 +32,7 @@ export const NAVBAR_TEXT: Record<Locale, NavbarText> = {
     paris: "Paris",
     calendar: "Calendrier",
     about: "À propos",
+    donate: "Soutenir",
     signIn: "Se connecter",
     signOut: "Se déconnecter",
     openMenu: "Ouvrir le menu",

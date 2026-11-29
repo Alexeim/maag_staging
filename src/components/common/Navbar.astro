@@ -6,6 +6,7 @@ import burgerIcon from "../../assets/icons/burger-mobile.svg";
 import { DEFAULT_LOCALE, localizePath, type Locale } from "@/lib/i18n/locales";
 import { NAVBAR_TEXT } from "@/lib/i18n/navbar";
 import LanguageSwitch from "./LanguageSwitch.astro";
+import { DONATE_PATH, OPEN_DONATE_MODAL_ON_CLICK } from "@/lib/donate/donateModal";
 
 interface NavbarProps {
   variant: "default" | "transparent";
@@ -151,6 +152,21 @@ const SEARCH_PAGE_PATH = "/search";
               ]}
             >
               <a href={href("/about")}>{text.about}</a>
+            </li>
+            <div class="w-[1px] h-[18px] bg-neutral-200 mx-6"></div>
+            <li
+              class:list={[
+                "relative pb-0.5 font-navbar uppercase text-[18px] tracking-[4px] font-normal",
+                "after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-full after:h-px after:bg-current after:origin-center after:transition-transform after:duration-[250ms] after:ease-in-out",
+                "hover:after:scale-x-100",
+                currentPath.startsWith(DONATE_PATH)
+                  ? "after:scale-x-100"
+                  : "after:scale-x-0",
+              ]}
+            >
+              <!-- Not localized: /fr/donate does not exist yet. A plain click
+                   opens the donation modal (src/lib/donate/donateModal.ts). -->
+              <a href={DONATE_PATH} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{text.donate}</a>
             </li>
           </ul>
         </div>
