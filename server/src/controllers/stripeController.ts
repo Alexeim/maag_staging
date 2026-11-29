@@ -10,6 +10,7 @@ import {
   eurosToCents,
   parseDonationAmountEuros,
 } from '../utils/donationAmount';
+import { parseReceiptEmail } from '../utils/receiptEmail';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: '2025-08-27.basil',
@@ -106,8 +107,10 @@ export const createPortalSession = async (req: Request, res: Response) => {
 
 // --- Donations -------------------------------------------------------------
 // Anyone may donate (optionalAuth): when the caller is signed in, the uid comes
-// from the verified token only. One-off routes read `amount` from the body and
-// nothing else; the monthly route reads nothing from it.
+// from the verified token only. From the body, one-off card checkout reads
+// `amount` only; the wallet payment-intent reads `amount` and an optional
+// `receiptEmail` (for Stripe's receipt, never stored or logged); the monthly
+// route reads nothing.
 // Donation objects carry metadata { kind: 'donation', interval, productId,
 // userId? }, so a donation can be told apart from a content subscription and
 // from unrelated sales on the account. Which object is marked:
@@ -150,12 +153,21 @@ const getDonationProductId = (): string | undefined => process.env.STRIPE_DONATI
 
 const AMOUNT_ERROR = `Amount must be a whole number of euros from ${DONATION_MIN_EUR} to ${DONATION_MAX_EUR}.`;
 
-// Wallets (Apple Pay / Google Pay / Link) in our modal: the Express Checkout
-// Element confirms this PaymentIntent in the browser with its client secret.
+// Wallets (Apple Pay / Google Pay) on /donate and in the navbar modal: the
+// Express Checkout Element confirms this PaymentIntent in the browser with its
+// client secret. receiptEmail (optional) is the address confirmed in the
+// wallet, for Stripe's emailed receipt.
 export const createDonationPaymentIntent = async (req: Request, res: Response) => {
   const euros = parseDonationAmountEuros(req.body?.amount);
   if (euros === null) {
     return res.status(400).json({ error: AMOUNT_ERROR });
+  }
+
+  // Optional, for the Stripe receipt only (utils/receiptEmail.ts). Refused
+  // before Stripe is called; never stored, never in metadata, never logged.
+  const receiptEmail = parseReceiptEmail(req.body?.receiptEmail);
+  if (!receiptEmail.ok) {
+    return res.status(400).json({ error: 'Invalid receipt email', code: 'invalid_receipt_email' });
   }
 
   const productId = getDonationProductId();
@@ -170,11 +182,14 @@ export const createDonationPaymentIntent = async (req: Request, res: Response) =
       currency: DONATION_CURRENCY,
       automatic_payment_methods: { enabled: true },
       metadata: donationMetadata('one_off', productId, getCallerUid(req)),
+      ...(receiptEmail.email ? { receipt_email: receiptEmail.email } : {}),
     });
 
     res.status(200).json({ clientSecret: paymentIntent.client_secret });
   } catch (error) {
-    console.error('Error creating donation payment intent:', error);
+    // Not the whole error: Stripe's message may repeat the receipt email.
+    const { type, code, statusCode } = (error ?? {}) as { type?: string; code?: string; statusCode?: number };
+    console.error('Error creating donation payment intent:', { type, code, statusCode });
     res.status(500).json({ error: 'Failed to create payment' });
   }
 };

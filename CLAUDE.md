@@ -145,7 +145,16 @@ Only things that are non-obvious or that I have already got wrong here.
   and never calls `paymentFailed`. `cancel` unlocks only an open wallet
   attempt that has not started confirming.
 - `POST /stripe/donations/payment-intent` — one-off, wallets (Express
-  Checkout Element) on our page; returns `{ clientSecret }`.
+  Checkout Element) on our page; returns `{ clientSecret }`. The wallet asks
+  for an email (`emailRequired: true`); the frontend refuses to create a
+  PaymentIntent without one and sends it as `receiptEmail`. The server takes
+  `receiptEmail` as **optional** (old tabs send only `{ amount }`), validates
+  it (`server/src/utils/receiptEmail.ts`, invalid → 400
+  `invalid_receipt_email` before Stripe) and passes it **only** as
+  `receipt_email`: Stripe emails the receipt in live mode even with
+  "Successful payments" off. The address is never written to Firestore,
+  metadata or app logs (a Stripe error is logged as type / code / statusCode
+  only).
 - `POST /stripe/donations/checkout` — one-off, card, hosted Checkout
   (`mode: 'payment'`, `submit_type: 'donate'`, `price_data` on
   `STRIPE_DONATION_PRODUCT_ID`); returns `{ url }`.

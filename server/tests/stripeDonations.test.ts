@@ -156,6 +156,72 @@ test('payment intent: an invalid token donates anonymously instead of failing', 
   expect(fake.paymentIntentsCreate.mock.calls[0]?.[0]?.metadata).not.toHaveProperty('userId');
 });
 
+// --- Receipt email (wallets) ---------------------------------------------
+
+const WALLET_EMAIL = 'donor@example.test';
+
+test('payment intent: the wallet email goes to receipt_email, and only there', async () => {
+  const res = await post('payment-intent', {
+    body: { amount: 37, receiptEmail: `  ${WALLET_EMAIL} ` },
+    forwardedFor: nextIp(),
+  });
+
+  expect(res.status).toBe(200);
+  const params = fake.paymentIntentsCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+  expect(params).toMatchObject({ amount: 3700, receipt_email: WALLET_EMAIL });
+  expect(JSON.stringify(params.metadata)).not.toContain('@');
+});
+
+test('payment intent: an old frontend request { amount: 1 } still works, without receipt_email', async () => {
+  const res = await post('payment-intent', { body: { amount: 1 }, forwardedFor: nextIp() });
+
+  expect(res.status).toBe(200);
+  const params = fake.paymentIntentsCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+  expect(params).not.toHaveProperty('receipt_email');
+  expect(params).toMatchObject({ amount: 100 });
+});
+
+test.each([
+  ['not an address', 'not-an-email'],
+  ['empty', ''],
+  ['with a space', 'a b@c.d'],
+  ['no domain dot', 'donor@localhost'],
+  ['a number', 42],
+  ['null', null],
+  ['too long', `${'a'.repeat(250)}@x.fr`],
+])('payment intent: receiptEmail %s is refused with 400 before Stripe', async (_label, receiptEmail) => {
+  const res = await post('payment-intent', { body: { amount: 10, receiptEmail }, forwardedFor: nextIp() });
+
+  expect(res.status).toBe(400);
+  expect(res.body).toMatchObject({ code: 'invalid_receipt_email' });
+  expect(fake.paymentIntentsCreate).not.toHaveBeenCalled();
+});
+
+test('payment intent: a Stripe failure is logged without the receipt email', async () => {
+  const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+  fake.paymentIntentsCreate.mockRejectedValueOnce(
+    Object.assign(new Error(`Invalid email address: ${WALLET_EMAIL}`), {
+      type: 'StripeInvalidRequestError',
+      code: 'email_invalid',
+      statusCode: 400,
+    }),
+  );
+
+  const res = await post('payment-intent', {
+    body: { amount: 10, receiptEmail: WALLET_EMAIL },
+    forwardedFor: nextIp(),
+  });
+
+  expect(res.status).toBe(500);
+  expect(JSON.stringify(errorLog.mock.calls)).not.toContain(WALLET_EMAIL);
+  expect(errorLog).toHaveBeenCalledWith('Error creating donation payment intent:', {
+    type: 'StripeInvalidRequestError',
+    code: 'email_invalid',
+    statusCode: 400,
+  });
+  errorLog.mockRestore();
+});
+
 // --- Checkout (card) -----------------------------------------------------
 
 test('checkout: hosted one-off session with price_data and the marker on the PaymentIntent', async () => {

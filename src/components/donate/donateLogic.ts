@@ -51,6 +51,9 @@ const eurosToCents = (euros: number): number => euros * 100;
 export const donationErrorMessage = (error: unknown, errors: DonateErrorText): string => {
   if (error instanceof ApiError) {
     if (error.status === 429) return errors.tooManyRequests;
+    if (error.status === 400 && (error.body as { code?: string } | null)?.code === "invalid_receipt_email") {
+      return errors.receiptEmail;
+    }
     if (error.status === 400) return errors.amount;
     if (error.status === 0) return errors.offline;
   }
@@ -67,8 +70,10 @@ const isCheckoutUrl = (url: unknown): url is string =>
   typeof url === "string" && url.startsWith("https://");
 
 // Wallets only: Link, PayPal, Klarna and Amazon Pay are hidden (no redirect
-// flows, no card entry in a pop-up on our page).
+// flows, no card entry in a pop-up on our page). emailRequired: the wallet
+// asks for an email, used only for Stripe's emailed receipt.
 export const EXPRESS_CHECKOUT_OPTIONS = {
+  emailRequired: true,
   paymentMethods: {
     applePay: "auto",
     googlePay: "auto",
@@ -83,7 +88,7 @@ export interface DonateDeps {
   navigate: (url: string) => void;
   loadStripe: () => Promise<StripeFactory | null>;
   publishableKey: string | undefined;
-  createPaymentIntent: (amountEuros: number) => Promise<{ clientSecret: string }>;
+  createPaymentIntent: (amountEuros: number, receiptEmail: string) => Promise<{ clientSecret: string }>;
 }
 
 export interface DonateOptions {
@@ -285,6 +290,18 @@ export const createDonate = (deps: DonateDeps, { errors, locale, thanksUrl }: Do
         resetWalletAttempt();
       };
 
+      // The receipt goes to the email confirmed in the wallet. Without one,
+      // stop here, before any PaymentIntent exists: nothing is charged. The
+      // address is passed on and kept nowhere (not on this object, not logged).
+      const receiptEmail = event.billingDetails?.email?.trim();
+      if (!receiptEmail) {
+        event.paymentFailed({ reason: "fail" });
+        this.errorMessage = errors.receiptEmail;
+        this.isSubmitting = false;
+        resetWalletAttempt();
+        return;
+      }
+
       // Before any PaymentIntent exists: a failure here charged nothing, so
       // the reader may simply try again.
       try {
@@ -300,7 +317,7 @@ export const createDonate = (deps: DonateDeps, { errors, locale, thanksUrl }: Do
 
       let clientSecret: string;
       try {
-        ({ clientSecret } = await deps.createPaymentIntent(euros));
+        ({ clientSecret } = await deps.createPaymentIntent(euros, receiptEmail));
       } catch (error) {
         fail(error, true);
         return;

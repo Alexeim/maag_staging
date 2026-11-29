@@ -79,11 +79,24 @@ it("wallet: POSTs the amount to /stripe/donations/payment-intent", async () => {
     }),
   );
 
-  const result = await createDonationPaymentIntent(37);
+  const result = await createDonationPaymentIntent(37, "donor@example.test");
 
   const { url, init } = sent();
   expect(url).toBe(new URL("/stripe/donations/payment-intent", PUBLIC_API_BASE_URL).toString());
   expect(init.method).toBe("POST");
-  expect(JSON.parse(init.body as string)).toEqual({ amount: 37 });
+  expect(JSON.parse(init.body as string)).toEqual({ amount: 37, receiptEmail: "donor@example.test" });
   expect(result).toEqual({ clientSecret: "pi_fake_secret_x" });
+});
+
+it("wallet: without an email the body is just { amount }, as the old frontend sent it", async () => {
+  fetchMock.mockResolvedValue(
+    new Response(JSON.stringify({ clientSecret: "pi_fake_secret_x" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+
+  await createDonationPaymentIntent(1);
+
+  expect(JSON.parse(sent().init.body as string)).toEqual({ amount: 1 });
 });

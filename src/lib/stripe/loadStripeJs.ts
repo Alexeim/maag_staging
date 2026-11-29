@@ -24,6 +24,9 @@ export interface ExpressClickEvent {
 
 export interface ExpressConfirmEvent {
   paymentFailed: (payload?: { reason?: string; message?: string }) => void;
+  // basil: BillingDetails = { name; email?; phone?; address }. email is
+  // collected only with emailRequired, and is optional even then.
+  billingDetails?: { email?: string };
 }
 
 // basil: which buttons can show arrives with `ready` (there is no

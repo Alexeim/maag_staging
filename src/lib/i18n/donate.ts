@@ -12,6 +12,8 @@ export interface DonateErrorText {
   // The connection dropped while a wallet payment was being confirmed: it may
   // or may not have gone through, so the page does not offer to pay again.
   outcomeUnknown: string;
+  // The wallet gave no (usable) email for the receipt: nothing was charged.
+  receiptEmail: string;
 }
 
 export interface DonateText {
@@ -69,6 +71,8 @@ const RU: DonateText = {
     generic: "Не удалось открыть страницу оплаты. Попробуйте ещё раз.",
     outcomeUnknown:
       "Связь прервалась во время оплаты, и мы не знаем, прошёл ли платёж. Прежде чем платить снова, проверьте почту и банковскую выписку.",
+    receiptEmail:
+      "Кошелёк не передал email для квитанции, оплата не прошла. Попробуйте ещё раз или оплатите картой.",
   },
   close: "Закрыть",
   thanks: {

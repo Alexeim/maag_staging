@@ -67,7 +67,14 @@ const fakeStripe = () => {
 
 // A wallet click / confirm event as the Express Checkout Element sends it.
 const clickEvent = () => ({ resolve: vi.fn() });
-const confirmEvent = () => ({ paymentFailed: vi.fn() });
+// By default the wallet confirmed an email (emailRequired: true).
+const WALLET_EMAIL = "donor@example.test";
+// null = the wallet sent no billing details at all (undefined would pick the
+// default above).
+const confirmEvent = (billingDetails: { email?: string } | null = { email: WALLET_EMAIL }) => ({
+  paymentFailed: vi.fn(),
+  ...(billingDetails === null ? {} : { billingDetails }),
+});
 
 // The confirm handler starts an async chain (submit → PaymentIntent →
 // confirmPayment) that Stripe does not await. A macrotask runs only after all
@@ -80,7 +87,7 @@ const setup = (overrides: Partial<DonateDeps> = {}) => {
     navigate: vi.fn(),
     loadStripe: vi.fn(async () => stripe.factory as StripeFactory),
     publishableKey: PUBLISHABLE_KEY as string | undefined,
-    createPaymentIntent: vi.fn(async (_euros: number) => ({ clientSecret: "pi_fake_secret_x" })),
+    createPaymentIntent: vi.fn(async (_euros: number, _email: string) => ({ clientSecret: "pi_fake_secret_x" })),
     ...overrides,
   };
   const donate = createDonate(deps, { errors: ERRORS, locale: "ru", thanksUrl: THANKS_URL });
@@ -367,7 +374,7 @@ describe("wallets: the amount in the sheet is the amount selected here", () => {
     await settle();
 
     expect(deps.createPaymentIntent).toHaveBeenCalledTimes(1);
-    expect(deps.createPaymentIntent).toHaveBeenCalledWith(37);
+    expect(deps.createPaymentIntent).toHaveBeenCalledWith(37, WALLET_EMAIL);
     expect(stripe.client.confirmPayment).toHaveBeenCalledWith({
       elements: stripe.elements,
       clientSecret: "pi_fake_secret_x",
@@ -442,13 +449,13 @@ describe("wallets: cancel", () => {
     await settle();
 
     expect(deps.createPaymentIntent).toHaveBeenCalledTimes(1);
-    expect(deps.createPaymentIntent).toHaveBeenCalledWith(100);
+    expect(deps.createPaymentIntent).toHaveBeenCalledWith(100, WALLET_EMAIL);
   });
 
   it("a cancel that arrives after confirm does not interrupt the payment", async () => {
     let resolvePi!: (value: { clientSecret: string }) => void;
     const { donate, stripe, navigate } = await withWallet({
-      createPaymentIntent: vi.fn(() => new Promise<{ clientSecret: string }>((r) => (resolvePi = r))),
+      createPaymentIntent: vi.fn((_euros: number, _email: string) => new Promise<{ clientSecret: string }>((r) => (resolvePi = r))),
     });
     stripe.emit("click", clickEvent());
     stripe.emit("confirm", confirmEvent());
@@ -630,6 +637,56 @@ describe("wallets: cancel never unlocks a card checkout", () => {
   });
 });
 
+describe("wallets: receipt email", () => {
+  it("asks the wallet for an email", () => {
+    expect(EXPRESS_CHECKOUT_OPTIONS.emailRequired).toBe(true);
+  });
+
+  it("passes the email confirmed in the wallet (trimmed) to the PaymentIntent request", async () => {
+    const { deps, stripe, navigate } = await withWallet();
+    stripe.emit("click", clickEvent());
+
+    stripe.emit("confirm", confirmEvent({ email: `  ${WALLET_EMAIL} ` }));
+    await settle();
+
+    expect(deps.createPaymentIntent).toHaveBeenCalledWith(10, WALLET_EMAIL);
+    expect(navigate).toHaveBeenCalledWith(THANKS_URL);
+  });
+
+  it.each([
+    ["no billing details", null],
+    ["no email", {}],
+    ["an empty email", { email: "" }],
+    ["only spaces", { email: "   " }],
+  ])("%s: no PaymentIntent, the sheet fails, a clear message, may retry", async (_label, billingDetails) => {
+    const { donate, deps, stripe, navigate } = await withWallet();
+    stripe.emit("click", clickEvent());
+    const confirm = confirmEvent(billingDetails);
+
+    stripe.emit("confirm", confirm);
+    await settle();
+
+    expect(deps.createPaymentIntent).not.toHaveBeenCalled();
+    expect(stripe.elements.submit).not.toHaveBeenCalled();
+    expect(confirm.paymentFailed).toHaveBeenCalledWith({ reason: "fail" });
+    expect(donate.errorMessage).toBe(ERRORS.receiptEmail);
+    expect(donate.isSubmitting).toBe(false);
+    expect(donate.paymentOutcomeUnknown).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+
+    stripe.emit("click", clickEvent());
+    stripe.emit("confirm", confirmEvent());
+    await settle();
+    expect(deps.createPaymentIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 400 invalid_receipt_email from the API gets the receipt-email message", () => {
+    const error = new ApiError("Invalid receipt email", 400, "Bad Request", { code: "invalid_receipt_email" });
+    expect(donationErrorMessage(error, ERRORS)).toBe(ERRORS.receiptEmail);
+    expect(donationErrorMessage(new ApiError("Bad amount", 400, "", { error: "x" }), ERRORS)).toBe(ERRORS.amount);
+  });
+});
+
 // --- Texts and defaults from the page --------------------------------------
 
 describe("texts from the page", () => {
@@ -644,6 +701,7 @@ describe("texts from the page", () => {
       offline: "offline-text",
       generic: "generic-text",
       outcomeUnknown: "unknown-text",
+      receiptEmail: "email-text",
     };
     const donate = createDonateDefault({ errors: custom });
     donate.selectCustom();

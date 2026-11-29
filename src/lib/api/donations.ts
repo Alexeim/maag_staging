@@ -23,10 +23,12 @@ export interface DonationPaymentIntentResponse {
 // One-off through a wallet (Apple Pay / Google Pay) in our page: the server
 // creates a PaymentIntent for the amount and returns only its client secret,
 // which Stripe.js confirms. Called once per wallet confirmation.
-export const createDonationPaymentIntent = (amountEuros: number) =>
+// receiptEmail: the address confirmed in the wallet, used by Stripe only to
+// email the receipt.
+export const createDonationPaymentIntent = (amountEuros: number, receiptEmail?: string) =>
   request<DonationPaymentIntentResponse>("/stripe/donations/payment-intent", {
     method: "POST",
-    body: { amount: amountEuros },
+    body: receiptEmail === undefined ? { amount: amountEuros } : { amount: amountEuros, receiptEmail },
   });
 
 // Monthly: the fixed 9 EUR price is chosen by the server; no body is needed.
