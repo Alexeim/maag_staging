@@ -178,6 +178,34 @@ describe('buildTranslatedArticleText', () => {
     expect(content[9]).toEqual(article.content[9]);
   });
 
+  test('translates a Q&A answer through its html, not only the plain twin', () => {
+    const source = {
+      title: 'Тест',
+      content: [
+        { id: 'qa1', type: 'qa', question: 'Вопрос', answer: 'Ответ', answerHtml: '<p>Ответ <em>курсив</em></p>' },
+        { id: 'qa2', type: 'qa', question: 'Старый', answer: 'Без html' },
+      ],
+    };
+    const { segments: qaSegments } = extractArticleSegments(source);
+    expect(qaSegments.find((segment) => segment.key === 'content.0.answer')?.format).toBe('html');
+    expect(qaSegments.find((segment) => segment.key === 'content.1.answer')?.format).toBe('text');
+
+    const built = buildTranslatedArticleText(source, {
+      title: 'Test',
+      'content.0.question': 'Question',
+      'content.0.answer': '<p>Réponse <em>italique</em></p>',
+      'content.1.question': 'Ancien',
+      'content.1.answer': 'Sans html',
+    });
+    expect(built.content?.[0]).toMatchObject({
+      id: 'qa1',
+      question: 'Question',
+      answerHtml: '<p>Réponse <em>italique</em></p>',
+      answer: 'Réponse italique',
+    });
+    expect(built.content?.[1]).toMatchObject({ question: 'Ancien', answer: 'Sans html' });
+  });
+
   test('refuses to build a partly translated article', () => {
     const { 'content.3': _dropped, ...incomplete } = translations;
     expect(() => buildTranslatedArticleText(article, incomplete)).toThrow(

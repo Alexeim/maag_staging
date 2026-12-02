@@ -65,6 +65,12 @@ Only things that are non-obvious or that I have already got wrong here.
   `server/tests/editorialPlacements.test.ts`. The tables are functions, not
   module constants: several normalizers are `const`s declared lower in the
   file, and a module-level table would throw at load (TDZ).
+- The **Q&A block (`qa`) is not interview-only** (2026-12-02): the article
+  editor (`ArticleComposer.astro`: articles and le-saviez-vous, not the tips
+  variant) adds it too, and `ArticleBody.astro` renders it for both. The page
+  shows `answerHtml` over plain `answer`, so the French translation
+  (`articleTranslation.ts`) translates the answer as rich text — copying
+  `answerHtml` untouched left the answer in Russian on `/fr`.
 - The culture section hero (`cultureHero`) also accepts an **interview**;
   the Paris hero and both card blocks do not (`LandingCultureHeroType`).
 - Culture "Самое читаемое" and Paris "Записная книжка" in **manual** mode

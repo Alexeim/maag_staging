@@ -1306,6 +1306,9 @@ export default function articleCreatorLogic(initialState = {}) {
         case "url-link":
           newBlockData = { text: "", url: "" };
           break;
+        case "qa":
+          newBlockData = { question: "", answer: "", answerHtml: "" };
+          break;
         case "flipper":
           newBlockData = {
             slides: [{ imageUrl: "", caption: "" }],

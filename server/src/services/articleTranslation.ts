@@ -127,12 +127,17 @@ const mapArticleText = (
           text: plain(key, block.text),
           quoteAuthor: plain(`${key}.quoteAuthor`, block.quoteAuthor),
         };
-      case 'qa':
+      case 'qa': {
+        // The page renders `answerHtml` when present, so it must be translated
+        // too; copying it untouched would show the original answer on /fr.
+        const answer = rich(`${key}.answer`, block.answerHtml, block.answer);
         return {
           ...block,
           question: plain(`${key}.question`, block.question),
-          answer: plain(`${key}.answer`, block.answer),
+          answerHtml: answer.html,
+          answer: answer.text,
         };
+      }
       case 'image':
       case 'video':
         return withCaptions(block, key, ['caption']);
