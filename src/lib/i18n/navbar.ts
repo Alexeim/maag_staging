@@ -1,8 +1,12 @@
 import type { Locale } from "./locales";
 
 // Navbar strings, shared by the desktop menu (Navbar.astro) and the mobile
-// menu (Layout.astro) so the two can't drift apart.
+// menu (MobileMenu.astro) so the two can't drift apart.
 export interface NavbarText {
+  // Mobile menu only: on desktop the logo is the way back to the landing.
+  home: string;
+  // Logo link's aria-label and hover tooltip (desktop and mobile navbar).
+  goHome: string;
   culture: string;
   paris: string;
   calendar: string;
@@ -17,6 +21,8 @@ export interface NavbarText {
 
 export const NAVBAR_TEXT: Record<Locale, NavbarText> = {
   ru: {
+    home: "Главная",
+    goHome: "На главную",
     culture: "Культура",
     paris: "Париж",
     calendar: "Календарь",
@@ -28,6 +34,8 @@ export const NAVBAR_TEXT: Record<Locale, NavbarText> = {
     search: "Поиск",
   },
   fr: {
+    home: "Accueil",
+    goHome: "Retour à l'accueil",
     culture: "Culture",
     paris: "Paris",
     calendar: "Calendrier",

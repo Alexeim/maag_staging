@@ -1,6 +1,6 @@
 ---
 import logo from "../../assets/logo/logo.svg";
-import { Search } from "@lucide/astro";
+import { Heart, Search } from "@lucide/astro";
 import InstagramLogo from "@/assets/social/new/instagram-svgrepo-com.svg";
 import burgerIcon from "../../assets/icons/burger-mobile.svg";
 import { DEFAULT_LOCALE, localizePath, type Locale } from "@/lib/i18n/locales";
@@ -57,6 +57,8 @@ const headerScrollClasses = isDefaultVariant
 const currentPath = Astro.originPathname;
 
 const SEARCH_PAGE_PATH = "/search";
+// The donate page needs no shortcut to itself.
+const showMobileDonate = !currentPath.startsWith(DONATE_PATH);
 ---
 
 <div
@@ -92,6 +94,8 @@ const SEARCH_PAGE_PATH = "/search";
             <a
               class="cursor-pointer transition-transform duration-200 ease-out hover:scale-105 inline-block"
               href={href("/")}
+              aria-label={text.goHome}
+              title={text.goHome}
               data-astro-reload={locale !== DEFAULT_LOCALE ? true : undefined}
               data-astro-prefetch={locale !== DEFAULT_LOCALE ? "false" : undefined}
             >
@@ -176,6 +180,21 @@ const SEARCH_PAGE_PATH = "/search";
 
       <!-- Mobile Controls -->
       <div x-data="{}" class="flex items-center gap-4 nav:hidden">
+        <!-- Mobile only (the parent is nav:hidden): on desktop the menu
+             shows «Поддержать». Not localized, like the menu item; a plain
+             click opens the donation modal. -->
+        {
+          showMobileDonate && (
+            <a
+              href={DONATE_PATH}
+              x-on:click={OPEN_DONATE_MODAL_ON_CLICK}
+              class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-base-300 px-3 font-inter text-sm text-base-content whitespace-nowrap transition hover:border-base-content/30 hover:bg-maag-beige"
+            >
+              <Heart class="text-accent" size={15} aria-hidden="true" />
+              {text.donate}
+            </a>
+          )
+        }
         <a
           href={SEARCH_PAGE_PATH}
           class="p-2"

@@ -20,6 +20,21 @@ interface Props {
 const { locale = DEFAULT_LOCALE, languageSwitch = null } = Astro.props;
 const navbarText = NAVBAR_TEXT[locale];
 const navHref = (path: string) => localizePath(path, locale);
+
+// The original address: on French pages Astro.url is the rewritten Russian path.
+const currentPath = Astro.originPathname;
+const withoutTrailingSlash = (path: string) => path.replace(/\/+$/, "") || "/";
+// Sections match by prefix, like the desktop menu in Navbar.astro. The landing
+// needs an exact match: every path starts with "/" (and "/fr" with "/fr/").
+const isActive = (path: string) =>
+  path === "/"
+    ? withoutTrailingSlash(currentPath) === withoutTrailingSlash(navHref("/"))
+    : currentPath.startsWith(path === DONATE_PATH ? DONATE_PATH : navHref(path));
+const itemClass = (path: string) => [
+  "font-navbar uppercase text-[18px] tracking-[4px] font-normal",
+  isActive(path) && "text-accent",
+];
+const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
 ---
 
 <!-- Mobile Menu -->
@@ -58,32 +73,31 @@ const navHref = (path: string) => localizePath(path, locale);
     class="flex flex-col gap-4 text-base-content"
     x-on:click="$store.navbar.close()"
   >
-    <li
-      class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
-    >
-      <a href={navHref("/culture")}>{navbarText.culture}</a>
+    <li class:list={itemClass("/")}>
+      <!-- Same reload/prefetch attributes as the navbar logo link. -->
+      <a
+        href={navHref("/")}
+        aria-current={ariaCurrent("/")}
+        data-astro-reload={locale !== DEFAULT_LOCALE ? true : undefined}
+        data-astro-prefetch={locale !== DEFAULT_LOCALE ? "false" : undefined}
+      >{navbarText.home}</a>
     </li>
-    <li
-      class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
-    >
-      <a href={navHref("/paris")}>{navbarText.paris}</a>
+    <li class:list={itemClass("/culture")}>
+      <a href={navHref("/culture")} aria-current={ariaCurrent("/culture")}>{navbarText.culture}</a>
     </li>
-    <li
-      class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
-    >
-      <a href={navHref("/calendar")}>{navbarText.calendar}</a>
+    <li class:list={itemClass("/paris")}>
+      <a href={navHref("/paris")} aria-current={ariaCurrent("/paris")}>{navbarText.paris}</a>
     </li>
-    <li
-      class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
-    >
-      <a href={navHref("/about")}>{navbarText.about}</a>
+    <li class:list={itemClass("/calendar")}>
+      <a href={navHref("/calendar")} aria-current={ariaCurrent("/calendar")}>{navbarText.calendar}</a>
     </li>
-    <li
-      class="font-navbar uppercase text-[18px] tracking-[4px] font-normal"
-    >
+    <li class:list={itemClass("/about")}>
+      <a href={navHref("/about")} aria-current={ariaCurrent("/about")}>{navbarText.about}</a>
+    </li>
+    <li class:list={itemClass(DONATE_PATH)}>
       <!-- Not localized: /fr/donate does not exist yet. A plain click
            opens the donation modal; the list's click closes the menu. -->
-      <a href={DONATE_PATH} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{navbarText.donate}</a>
+      <a href={DONATE_PATH} aria-current={ariaCurrent(DONATE_PATH)} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{navbarText.donate}</a>
     </li>
   </ul>
 
