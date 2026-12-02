@@ -68,14 +68,16 @@ const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
   x-transition:leave-start="translate-x-0"
   x-transition:leave-end="translate-x-full"
 >
-  <!-- Links -->
+  <!-- Links: each one is a full-width block with vertical padding (~47px
+       tap target, finger-sized), so spacing comes from the padding, not a gap. -->
   <ul
-    class="flex flex-col gap-4 text-base-content"
+    class="flex flex-col text-base-content"
     x-on:click="$store.navbar.close()"
   >
     <li class:list={itemClass("/")}>
       <!-- Same reload/prefetch attributes as the navbar logo link. -->
       <a
+        class="block py-2.5"
         href={navHref("/")}
         aria-current={ariaCurrent("/")}
         data-astro-reload={locale !== DEFAULT_LOCALE ? true : undefined}
@@ -83,21 +85,21 @@ const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
       >{navbarText.home}</a>
     </li>
     <li class:list={itemClass("/culture")}>
-      <a href={navHref("/culture")} aria-current={ariaCurrent("/culture")}>{navbarText.culture}</a>
+      <a class="block py-2.5" href={navHref("/culture")} aria-current={ariaCurrent("/culture")}>{navbarText.culture}</a>
     </li>
     <li class:list={itemClass("/paris")}>
-      <a href={navHref("/paris")} aria-current={ariaCurrent("/paris")}>{navbarText.paris}</a>
+      <a class="block py-2.5" href={navHref("/paris")} aria-current={ariaCurrent("/paris")}>{navbarText.paris}</a>
     </li>
     <li class:list={itemClass("/calendar")}>
-      <a href={navHref("/calendar")} aria-current={ariaCurrent("/calendar")}>{navbarText.calendar}</a>
+      <a class="block py-2.5" href={navHref("/calendar")} aria-current={ariaCurrent("/calendar")}>{navbarText.calendar}</a>
     </li>
     <li class:list={itemClass("/about")}>
-      <a href={navHref("/about")} aria-current={ariaCurrent("/about")}>{navbarText.about}</a>
+      <a class="block py-2.5" href={navHref("/about")} aria-current={ariaCurrent("/about")}>{navbarText.about}</a>
     </li>
     <li class:list={itemClass(DONATE_PATH)}>
       <!-- Not localized: /fr/donate does not exist yet. A plain click
            opens the donation modal; the list's click closes the menu. -->
-      <a href={DONATE_PATH} aria-current={ariaCurrent(DONATE_PATH)} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{navbarText.donate}</a>
+      <a class="block py-2.5" href={DONATE_PATH} aria-current={ariaCurrent(DONATE_PATH)} x-on:click={OPEN_DONATE_MODAL_ON_CLICK}>{navbarText.donate}</a>
     </li>
   </ul>
 
@@ -106,7 +108,7 @@ const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
     <!-- Loading State -->
     <template x-if="$store.auth.isLoading">
       <button
-        class="bg-primary text-primary-content rounded-[9px] py-1.5 text-center font-oswald text-[14px] w-full"
+        class="bg-primary text-primary-content rounded-[9px] h-11 text-center font-oswald text-[14px] w-full"
         disabled>...</button
       >
     </template>
@@ -114,7 +116,7 @@ const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
     <template x-if="!$store.auth.isLoading && !$store.auth.isLoggedIn">
       <button
         x-on:click.prevent="$store.auth.openAuthModal(); $store.navbar.close()"
-        class="bg-primary text-primary-content rounded-[9px] py-1.5 text-center font-oswald text-[14px] w-full"
+        class="bg-primary text-primary-content rounded-[9px] h-11 text-center font-oswald text-[14px] w-full"
         >{navbarText.signIn}</button
       >
     </template>
@@ -135,7 +137,7 @@ const ariaCurrent = (path: string) => (isActive(path) ? "page" : undefined);
       </div>
     </template>
 
-    {languageSwitch && <LanguageSwitch {...languageSwitch} class="justify-center" />}
+    {languageSwitch && <LanguageSwitch {...languageSwitch} class="justify-center" touch />}
     <div class="flex items-center justify-center gap-5">
       <a
         href="https://www.instagram.com/stories/maag_france/"
