@@ -8,6 +8,7 @@ import {
   flippersApi,
   guidesApi,
   interviewsApi,
+  newsApi,
   photosOfTheDayApi,
   visualStoriesApi,
   type ParisPagePlacementsResponse,
@@ -21,9 +22,6 @@ const CONTENT_TYPE_LABELS: Record<SectionPageHeroType, string> = {
   interview: "Интервью",
   flipper: "Листалка",
   "visual-story": "Крупным планом",
-  // Required by SectionPageHeroType. The paris pools never collect news (the
-  // page has no news slot), so this label is unused today — it is here so the
-  // record stays exhaustive and the file type-checks.
   news: "Новость",
 };
 
@@ -109,7 +107,7 @@ const photoOfTheDayOptions: Array<{ id: string; title: string; createdAtMs: numb
 const sidebarOptions: MaterialOption[] = [];
 
 try {
-  const [parisPagePlacements, articles, guides, flippers, visualStories, interviews, photos] =
+  const [parisPagePlacements, articles, guides, flippers, visualStories, interviews, photos, news] =
     await Promise.all([
       editorialPlacementsApi.getParisPage().catch(() => DEFAULT_PLACEMENTS),
       articlesApi.list(),
@@ -118,6 +116,7 @@ try {
       visualStoriesApi.list(),
       interviewsApi.list(),
       photosOfTheDayApi.list(),
+      newsApi.list(),
     ]);
 
   placements = parisPagePlacements;
@@ -208,6 +207,19 @@ try {
       interviewOptions.push({ id: i.id, title: i.title, meta: intervieweeMeta(i.title, i.interviewee), badge: materialTypeBadge("interview"), createdAtMs: toMs(i.createdAt), publishedAtMs: toMs(i.publishedAt) });
     });
 
+  for (const item of news) {
+    if (isPublishedItem(item) && normalizeCategoryKey(item.category) === "paris") {
+      heroOptions.push({
+        id: `news:${item.id}`,
+        title: item.title,
+        type: "news",
+        typeLabel: CONTENT_TYPE_LABELS.news,
+        createdAtMs: toMs(item.createdAt),
+        publishedAtMs: toMs(item.publishedAt),
+      });
+    }
+  }
+
   // Newest publication first: an editor looks for what was published recently,
   // not for a letter of the alphabet. The type is carried by the colour badge
   // now, so grouping the list by type no longer earns its place.
@@ -277,6 +289,7 @@ const heroSelectOptions = heroOptions.map((item) => ({
   ...item,
   badge: materialTypeBadge(item.type),
 }));
+const twoImageSelectOptions = heroSelectOptions.filter((item) => item.type !== "news");
 ---
 
 <DashboardLayout title="Редактор «Париж»" active="paris-editor">
@@ -379,7 +392,7 @@ const heroSelectOptions = heroOptions.map((item) => ({
             id="paris-two-image-select"
             defaultSort="published"
             model="selectedTwoImageArticleKey"
-            itemsExpr={JSON.stringify(heroSelectOptions)}
+            itemsExpr={JSON.stringify(twoImageSelectOptions)}
             placeholder="— выбери материал —"
           />
         </div>
