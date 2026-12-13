@@ -35,3 +35,4 @@ config.bat
 
 # Bundled Cloud Functions output (built from functions/src)
 functions/lib/
+.claude/settings.local.json
