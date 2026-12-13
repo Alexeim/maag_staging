@@ -28,7 +28,6 @@ interface ArticleOption {
 }
 
 interface ParisEditorInitialState {
-  heroOptions: ContentOption[];
   initialHero: { mode: "empty" | "manual"; key: string };
   initialTwoImageArticle: { mode: "empty" | "manual"; key: string };
   interviewOptions: ArticleOption[];
@@ -53,7 +52,6 @@ const parseContentKey = (key: string) => {
 };
 
 export default (initialState: ParisEditorInitialState) => ({
-  heroOptions: initialState.heroOptions ?? [],
   heroMode: initialState.initialHero?.mode ?? "empty",
   selectedHeroKey: initialState.initialHero?.key ?? "",
   heroSaving: false,

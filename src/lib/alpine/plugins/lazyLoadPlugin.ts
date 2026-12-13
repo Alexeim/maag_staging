@@ -519,7 +519,6 @@ export default function(Alpine: Alpine) {
       saveMainCards() {},
       saveSecondaryCards() {},
       // --- Culture / Paris Editor defaults ---
-      heroOptions: [],
       heroMode: 'empty',
       selectedHeroKey: '',
       heroSaving: false,

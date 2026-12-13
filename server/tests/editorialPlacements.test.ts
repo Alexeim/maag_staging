@@ -263,6 +263,21 @@ describe('section page placements', () => {
     });
   });
 
+  test('the Paris page hero accepts a news item and 404s a missing one', async () => {
+    const hero = { mode: 'manual', type: 'news', id: 'n1' };
+    const accepted = await call(controller.updateParisPagePlacements, { hero });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.body.hero).toEqual(hero);
+
+    seed();
+    const missing = await call(controller.updateParisPagePlacements, {
+      hero: { mode: 'manual', type: 'news', id: 'gone' },
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.body).toEqual({ message: 'Referenced hero document not found' });
+    expect(writes()).toHaveLength(0);
+  });
+
   test('the Paris two-image article names itself in the 404', async () => {
     const res = await call(controller.updateParisPagePlacements, {
       twoImageArticle: { mode: 'manual', type: 'article', id: 'gone' },

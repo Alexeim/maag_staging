@@ -27,7 +27,6 @@ interface InterviewOption {
 }
 
 interface CultureEditorInitialState {
-  heroOptions: ContentOption[];
   initialHero: { mode: "empty" | "manual"; key: string };
   interviewOptions: InterviewOption[];
   initialFeaturedInterview: { mode: "empty" | "auto-latest" | "manual"; id: string };
@@ -51,7 +50,6 @@ const parseContentKey = (key: string) => {
 };
 
 export default (initialState: CultureEditorInitialState) => ({
-  heroOptions: initialState.heroOptions ?? [],
   heroMode: initialState.initialHero?.mode ?? "empty",
   selectedHeroKey: initialState.initialHero?.key ?? "",
   heroSaving: false,
