@@ -5,11 +5,12 @@
 // they can start at the left edge of the author column (below it, if they
 // would otherwise run into it). Block markup matches ArticleBody.
 import QuoteIcon from "../../assets/icons/quote.svg";
-import { ChevronLeft, ChevronRight, ArrowUpRight } from "@lucide/astro";
+import { ArrowUpRight } from "@lucide/astro";
 import ArticleVideo from "./ArticleVideo.astro";
 import LinkToContent from "./LinkToContent.astro";
 import ArticleColumnContent from "./ArticleColumnContent.astro";
 import OneBigOneSmall from "./OneBigOneSmall.astro";
+import ArticleFlipper from "./ArticleFlipper.astro";
 import Collage from "./Collage.astro";
 import ArticleTips from "./ArticleTips.astro";
 import { getInitialRichTextHtml } from "@/lib/utils/richText";
@@ -490,68 +491,8 @@ if (currentProseGroup.length > 0) {
         if (!slides || slides.length === 0) return null;
         return (
           <div class={rightColumnClass}>
-            <div
-              class={breakoutRailClass}
-              x-data={`{ current: 0, total: ${slides.length}, captions: ${JSON.stringify(slides.map((s) => s.caption || ""))} }`}
-            >
-              <div class="relative h-[360px] w-full sm:h-[460px] lg:h-[600px]">
-                <div class="absolute inset-0 overflow-hidden">
-                  <div
-                    class="flex h-full transition-transform duration-500 ease-in-out"
-                    x-bind:style="`transform: translateX(-${current * 100}%)`"
-                  >
-                    {slides.map((slide) => (
-                      <div class="min-w-full h-full flex items-center justify-center">
-                        <img
-                          src={slide.imageUrl}
-                          alt={slide.caption || text.slide}
-                          class="block h-full w-auto max-w-full object-contain object-center"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {slides.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      class="absolute top-1/2 left-0 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900 lg:-left-12"
-                      x-on:click="current = (current - 1 + total) % total"
-                      aria-label={text.previousSlide}
-                    >
-                      <ChevronLeft class="h-6 w-6" />
-                    </button>
-                    <button
-                      type="button"
-                      class="absolute top-1/2 right-0 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900 lg:-right-12"
-                      x-on:click="current = (current + 1) % total"
-                      aria-label={text.nextSlide}
-                    >
-                      <ChevronRight class="h-6 w-6" />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <p
-                x-show="captions[current]"
-                x-text="captions[current]"
-                class="text-center font-inter text-xs text-gray-500 mt-2 px-4 min-h-[1rem]"
-              />
-              {slides.length > 1 && (
-                <div class="flex justify-center gap-2 mt-4">
-                  {slides.map((_, i) => (
-                    <button
-                      type="button"
-                      class="w-2 h-2 rounded-full transition cursor-pointer"
-                      x-bind:class={`current === ${i} ? 'bg-base-content' : 'bg-base-content/30'`}
-                      x-on:click={`current = ${i}`}
-                      aria-label={text.slideN(i + 1)}
-                    />
-                  ))}
-                </div>
-              )}
+            <div class="w-full my-12">
+              <ArticleFlipper slides={slides} />
             </div>
           </div>
         );

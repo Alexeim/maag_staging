@@ -1,4 +1,5 @@
 ---
+import CarouselDot from "@/components/common/CarouselDot.astro";
 import DashboardLayout from "@/Layouts/DashboardLayout.astro";
 import AuthorIcon from "@/assets/icons/ix_pen-filled.svg";
 import Button from "@/components/common/Button.astro";
@@ -103,15 +104,15 @@ import { ChevronLeft, ChevronRight } from "@lucide/astro";
 
             <div
               x-show="(flipper.carouselContent || []).length > 1"
-              class="mb-16 mt-2 flex justify-center gap-2"
+              class="mb-16 mt-2 flex justify-center lg:gap-2"
             >
               <template x-for="(slide, index) in (flipper.carouselContent || [])" x-bind:key="index">
-                <button
+                <CarouselDot
+                  desktop="standalone"
                   x-on:click="activeSlide = index"
-                  x-bind:class="{'bg-base-content': activeSlide === index, 'bg-base-content/20': activeSlide !== index}"
-                  class="h-2.5 w-2.5 rounded-full transition hover:bg-base-content/60 cursor-pointer"
+                  x-bind:aria-pressed="activeSlide === index ? 'true' : 'false'"
                   x-bind:aria-label="`Перейти к слайду ${index + 1}`"
-                ></button>
+                />
               </template>
             </div>
           </div>

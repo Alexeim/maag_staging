@@ -1,6 +1,6 @@
 ---
 import QuoteIcon from "@/assets/icons/quote.svg";
-import { ChevronLeft, ChevronRight } from "@lucide/astro";
+import ArticleFlipper from "@/components/article/ArticleFlipper.astro";
 import TipIcon from "@/components/article/TipIcon.astro";
 
 interface Props {
@@ -265,54 +265,8 @@ const wideBreakoutRailClass = "w-full lg:max-w-[1356px] my-12 px-4 lg:px-0";
       </template>
 
       <template x-if="block.type === 'flipper' && Array.isArray(block.slides) && block.slides.length">
-        <div class={breakoutRailClass}>
-          <div x-data="{ current: 0 }">
-          <div class="relative h-[360px] w-full sm:h-[460px] lg:h-[600px]">
-            <div class="absolute inset-0 overflow-hidden">
-              <div class="flex h-full transition-transform duration-500 ease-in-out" x-bind:style="`transform: translateX(-${current * 100}%)`">
-                <template x-for="(slide, slideIndex) in (block.slides || [])" x-bind:key="slideIndex">
-                  <div class="min-w-full h-full flex items-center justify-center">
-                    <img x-bind:src="slide.imageUrl" x-bind:alt="slide.caption || 'Слайд'" class="block h-full w-auto max-w-full object-contain object-center" />
-                  </div>
-                </template>
-              </div>
-            </div>
-            <button
-              type="button"
-              x-show="(block.slides || []).length > 1"
-              class="absolute top-1/2 left-0 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900 lg:-left-12"
-              x-on:click="current = (current - 1 + (block.slides || []).length) % (block.slides || []).length"
-              aria-label="Предыдущий слайд"
-            >
-              <ChevronLeft class="h-6 w-6" />
-            </button>
-            <button
-              type="button"
-              x-show="(block.slides || []).length > 1"
-              class="absolute top-1/2 right-0 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900 lg:-right-12"
-              x-on:click="current = (current + 1) % (block.slides || []).length"
-              aria-label="Следующий слайд"
-            >
-              <ChevronRight class="h-6 w-6" />
-            </button>
-          </div>
-          <p
-            x-show="(block.slides || [])[current]?.caption"
-            x-text="(block.slides || [])[current]?.caption"
-            class="text-center font-inter text-xs text-gray-500 mt-2 px-4 min-h-[1rem]"
-          ></p>
-          <div x-show="(block.slides || []).length > 1" class="flex justify-center gap-2 mt-4">
-            <template x-for="(_, dotIndex) in (block.slides || [])" x-bind:key="dotIndex">
-              <button
-                type="button"
-                class="w-2 h-2 rounded-full transition cursor-pointer"
-                x-bind:class="current === dotIndex ? 'bg-base-content' : 'bg-base-content/30'"
-                x-on:click="current = dotIndex"
-                x-bind:aria-label="'Слайд ' + (dotIndex + 1)"
-              ></button>
-            </template>
-          </div>
-          </div>
+        <div class="w-full my-12 lg:max-w-[1278px]">
+          <ArticleFlipper preview />
         </div>
       </template>
 
@@ -334,24 +288,24 @@ const wideBreakoutRailClass = "w-full lg:max-w-[1356px] my-12 px-4 lg:px-0";
 
       <template x-if="block.type === 'collage'">
         <div class={wideBreakoutRailClass}>
-          <section class="grid gap-4 lg:grid-cols-[280px_1fr_280px] lg:items-center">
-            <figure x-show="block.leftPortraitImageUrl">
-              <img x-bind:src="block.leftPortraitImageUrl" x-bind:alt="block.leftPortraitImageCaption || 'Left portrait image'" class="w-full aspect-[2/3] object-cover" />
-              <figcaption x-show="block.leftPortraitImageCaption" x-text="block.leftPortraitImageCaption" class="mt-2 text-center font-inter text-xs text-gray-500"></figcaption>
+          <section class="flex items-center gap-3 max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:snap-x max-lg:snap-mandatory max-lg:scrollbar-none [&::-webkit-scrollbar]:hidden lg:grid lg:gap-4 lg:grid-cols-[280px_1fr_280px]">
+            <figure x-show="block.leftPortraitImageUrl" class="grow shrink-0 snap-center max-lg:w-[56%]">
+              <img x-bind:src="block.leftPortraitImageUrl" x-bind:alt="block.leftPortraitImageCaption || 'Left portrait image'" class="w-full lg:aspect-[2/3] object-cover" />
+              <figcaption x-show="block.leftPortraitImageCaption" x-text="block.leftPortraitImageCaption" class="mt-2 wrap-anywhere text-center font-inter text-xs text-gray-500"></figcaption>
             </figure>
-            <div class="space-y-4">
-              <figure x-show="block.topLandscapeImageUrl">
-                <img x-bind:src="block.topLandscapeImageUrl" x-bind:alt="block.topLandscapeImageCaption || 'Top landscape image'" class="w-full aspect-[16/9] object-cover" />
-                <figcaption x-show="block.topLandscapeImageCaption" x-text="block.topLandscapeImageCaption" class="mt-2 text-center font-inter text-xs text-gray-500"></figcaption>
+            <div class="max-lg:contents lg:space-y-4">
+              <figure x-show="block.topLandscapeImageUrl" class="grow shrink-0 snap-center max-lg:w-[88%]">
+                <img x-bind:src="block.topLandscapeImageUrl" x-bind:alt="block.topLandscapeImageCaption || 'Top landscape image'" class="w-full lg:aspect-[16/9] object-cover" />
+                <figcaption x-show="block.topLandscapeImageCaption" x-text="block.topLandscapeImageCaption" class="mt-2 wrap-anywhere text-center font-inter text-xs text-gray-500"></figcaption>
               </figure>
-              <figure x-show="block.mainLandscapeImageUrl">
-                <img x-bind:src="block.mainLandscapeImageUrl" x-bind:alt="block.mainLandscapeImageCaption || 'Main landscape image'" class="w-full aspect-[16/9] object-cover" />
-                <figcaption x-show="block.mainLandscapeImageCaption" x-text="block.mainLandscapeImageCaption" class="mt-2 text-center font-inter text-xs text-gray-500"></figcaption>
+              <figure x-show="block.mainLandscapeImageUrl" class="grow shrink-0 snap-center max-lg:w-[88%]">
+                <img x-bind:src="block.mainLandscapeImageUrl" x-bind:alt="block.mainLandscapeImageCaption || 'Main landscape image'" class="w-full lg:aspect-[16/9] object-cover" />
+                <figcaption x-show="block.mainLandscapeImageCaption" x-text="block.mainLandscapeImageCaption" class="mt-2 wrap-anywhere text-center font-inter text-xs text-gray-500"></figcaption>
               </figure>
             </div>
-            <figure x-show="block.rightPortraitImageUrl">
-              <img x-bind:src="block.rightPortraitImageUrl" x-bind:alt="block.rightPortraitImageCaption || 'Right portrait image'" class="w-full aspect-[2/3] object-cover" />
-              <figcaption x-show="block.rightPortraitImageCaption" x-text="block.rightPortraitImageCaption" class="mt-2 text-center font-inter text-xs text-gray-500"></figcaption>
+            <figure x-show="block.rightPortraitImageUrl" class="grow shrink-0 snap-center max-lg:w-[56%]">
+              <img x-bind:src="block.rightPortraitImageUrl" x-bind:alt="block.rightPortraitImageCaption || 'Right portrait image'" class="w-full lg:aspect-[2/3] object-cover" />
+              <figcaption x-show="block.rightPortraitImageCaption" x-text="block.rightPortraitImageCaption" class="mt-2 wrap-anywhere text-center font-inter text-xs text-gray-500"></figcaption>
             </figure>
           </section>
         </div>

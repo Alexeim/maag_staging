@@ -17,126 +17,68 @@ interface Props {
   rightPortraitImageCaption?: string;
 }
 
-const {
-  leftPortraitImageUrl = "",
-  leftPortraitImageCaption = "",
-  topLandscapeImageUrl = "",
-  topLandscapeImageCaption = "",
-  mainLandscapeImageUrl = "",
-  mainLandscapeImageCaption = "",
-  rightPortraitImageUrl = "",
-  rightPortraitImageCaption = "",
-} = Astro.props as Props;
+const images = [
+  {
+    src: Astro.props.leftPortraitImageUrl,
+    caption: Astro.props.leftPortraitImageCaption,
+    alt: "Left portrait collage image",
+    position: "max-lg:w-[56%] lg:left-0 lg:top-0 lg:w-[25.0417%]",
+    aspect: "lg:aspect-[3/4]",
+  },
+  {
+    src: Astro.props.topLandscapeImageUrl,
+    caption: Astro.props.topLandscapeImageCaption,
+    alt: "Top landscape collage image",
+    position: "max-lg:w-[88%] lg:left-1/4 lg:top-1/12 lg:w-[41.7362%]",
+    aspect: "lg:aspect-[5/3]",
+  },
+  {
+    src: Astro.props.mainLandscapeImageUrl,
+    caption: Astro.props.mainLandscapeImageCaption,
+    alt: "Main landscape collage image",
+    position: "max-lg:w-[88%] lg:left-1/12 lg:top-1/2 lg:w-[66.778%] lg:-translate-y-20",
+    aspect: "lg:aspect-[16/9]",
+  },
+  {
+    src: Astro.props.rightPortraitImageUrl,
+    caption: Astro.props.rightPortraitImageCaption,
+    alt: "Right portrait collage image",
+    position: "max-lg:w-[56%] lg:bottom-0 lg:right-0 lg:w-[25.0417%]",
+    aspect: "lg:aspect-[3/4]",
+  },
+];
 ---
 
 <section
-  class="mx-auto grid w-full gap-6 lg:relative lg:h-[920px] lg:max-w-[1198px] lg:gap-0"
+  class="mx-auto w-full max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:snap-x max-lg:snap-mandatory max-lg:scrollbar-none [&::-webkit-scrollbar]:hidden lg:relative lg:h-[920px] lg:max-w-[1198px]"
 >
   {
-    leftPortraitImageUrl && (
-      <figure class="group relative w-full lg:absolute lg:left-0 lg:top-0 lg:w-[25.0417%]">
-        <LazyImage
-          src={leftPortraitImageUrl}
-          alt={leftPortraitImageCaption || "Left portrait collage image"}
-          class="block w-full aspect-auto lg:aspect-[3/4] lg:object-cover"
-          loading="lazy"
-        />
-        {leftPortraitImageCaption && (
-          <div class="absolute right-2 top-2 z-30">
-            <div class="pointer-events-none absolute right-full top-1/2 mr-2 w-max max-w-sm -translate-y-1/2 translate-x-2 bg-black/75 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-xl transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:-translate-y-1/2 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:-translate-y-1/2 group-focus-within:opacity-100">
-              {leftPortraitImageCaption}
-            </div>
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center text-white transition-transform duration-200 hover:scale-110 focus-visible:outline-none"
-              aria-label={text.showCaption}
-            >
-              <Info class="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </figure>
-    )
-  }
-
-  {
-    topLandscapeImageUrl && (
-      <figure class="group relative w-full lg:absolute lg:left-1/4 lg:top-1/12 lg:w-[41.7362%]">
-        <LazyImage
-          src={topLandscapeImageUrl}
-          alt={topLandscapeImageCaption || "Top landscape collage image"}
-          class="block w-full aspect-auto lg:aspect-[5/3] lg:object-cover"
-          loading="lazy"
-        />
-        {topLandscapeImageCaption && (
-          <div class="absolute right-2 top-2 z-30">
-            <div class="pointer-events-none absolute right-full top-1/2 mr-2 w-max max-w-sm -translate-y-1/2 translate-x-2 bg-black/75 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-xl transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:-translate-y-1/2 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:-translate-y-1/2 group-focus-within:opacity-100">
-              {topLandscapeImageCaption}
-            </div>
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center text-white transition-transform duration-200 hover:scale-110 focus-visible:outline-none"
-              aria-label={text.showCaption}
-            >
-              <Info class="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </figure>
-    )
-  }
-
-  {
-    mainLandscapeImageUrl && (
-      <figure class="group relative w-full lg:absolute lg:left-1/12 lg:top-1/2 lg:w-[66.778%] lg:-translate-y-20">
-        <LazyImage
-          src={mainLandscapeImageUrl}
-          alt={mainLandscapeImageCaption || "Main landscape collage image"}
-          class="block w-full aspect-auto lg:aspect-[16/9] lg:object-cover"
-          loading="lazy"
-        />
-        {mainLandscapeImageCaption && (
-          <div class="absolute right-2 top-2 z-30">
-            <div class="pointer-events-none absolute right-full top-1/2 mr-2 w-max max-w-sm -translate-y-1/2 translate-x-2 bg-black/75 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-xl transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:-translate-y-1/2 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:-translate-y-1/2 group-focus-within:opacity-100">
-              {mainLandscapeImageCaption}
-            </div>
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center text-white transition-transform duration-200 hover:scale-110 focus-visible:outline-none"
-              aria-label={text.showCaption}
-            >
-              <Info class="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </figure>
-    )
-  }
-
-  {
-    rightPortraitImageUrl && (
-      <figure class="group relative w-full lg:absolute lg:bottom-0 lg:right-0 lg:w-[25.0417%]">
-        <LazyImage
-          src={rightPortraitImageUrl}
-          alt={rightPortraitImageCaption || "Right portrait collage image"}
-          class="block w-full aspect-auto lg:aspect-[3/4] lg:object-cover"
-          loading="lazy"
-        />
-        {rightPortraitImageCaption && (
-          <div class="absolute right-2 top-2 z-30">
-            <div class="pointer-events-none absolute right-full top-1/2 mr-2 w-max max-w-sm -translate-y-1/2 translate-x-2 bg-black/75 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-xl transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:-translate-y-1/2 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:-translate-y-1/2 group-focus-within:opacity-100">
-              {rightPortraitImageCaption}
-            </div>
-            <button
-              type="button"
-              class="inline-flex h-8 w-8 items-center justify-center text-white transition-transform duration-200 hover:scale-110 focus-visible:outline-none"
-              aria-label={text.showCaption}
-            >
-              <Info class="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </figure>
-    )
+    images.map(({ src, caption, alt, position, aspect }) => {
+      if (!src) return null;
+      return (
+        <figure class:list={["group relative grow shrink-0 snap-center lg:absolute", position]}>
+          <LazyImage
+            src={src}
+            alt={caption || alt}
+            class={`block w-full aspect-auto lg:object-cover ${aspect}`}
+            loading="lazy"
+          />
+          {caption && (
+            <figcaption class="font-inter text-xs max-lg:mt-2 max-lg:wrap-anywhere max-lg:text-center max-lg:text-gray-500 lg:absolute lg:right-2 lg:top-2 lg:z-30">
+              <span class="lg:pointer-events-none lg:absolute lg:right-full lg:top-1/2 lg:mr-2 lg:w-max lg:max-w-sm lg:-translate-y-1/2 lg:translate-x-2 lg:bg-black/75 lg:px-3 lg:py-2 lg:leading-relaxed lg:text-white lg:opacity-0 lg:shadow-xl lg:transition-[opacity,transform] lg:duration-200 lg:group-hover:translate-x-0 lg:group-hover:opacity-100 lg:group-focus-within:translate-x-0 lg:group-focus-within:opacity-100">
+                {caption}
+              </span>
+              <button
+                type="button"
+                class="hidden h-8 w-8 items-center justify-center text-white transition-transform duration-200 hover:scale-110 focus-visible:outline-none lg:inline-flex"
+                aria-label={text.showCaption}
+              >
+                <Info class="h-4 w-4" />
+              </button>
+            </figcaption>
+          )}
+        </figure>
+      );
+    })
   }
 </section>

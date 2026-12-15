@@ -1,4 +1,5 @@
 ---
+import CarouselDots from "@/components/common/CarouselDots.astro";
 import Layout from "../Layouts/Layout.astro";
 import { getSectionMeta } from "@/lib/i18n/pageMeta";
 import LatestInterview from "../components/HomePage/LatestInterview.astro";
@@ -337,20 +338,11 @@ const primaryCultureSplit = splitTitle(primaryCultureTrunc);
                       </div>
                     </div>
 
-                    {editorialSidebarItems.length > 1 && (
-                      <div class="flex items-center justify-center gap-2 pt-4">
-                        {editorialSidebarItems.map((_, index) => (
-                          <button
-                            type="button"
-                            class="h-2.5 w-2.5 cursor-pointer rounded-full border border-base-content/30 bg-transparent transition-all duration-300 aria-[pressed=true]:border-base-content aria-[pressed=true]:bg-base-content"
-                            data-hot-content-carousel-dot
-                            data-page-index={index}
-                            aria-label={text.showCard(index + 1)}
-                            aria-pressed={index === 0 ? "true" : "false"}
-                          />
-                        ))}
-                      </div>
-                    )}
+                    <CarouselDots
+                      count={editorialSidebarItems.length}
+                      label={text.showCard}
+                      carousel="hot-content"
+                    />
                   </div>
                 </>
               ) : (

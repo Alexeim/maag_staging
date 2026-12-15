@@ -1,0 +1,27 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"button"> {
+  desktop?: "inline" | "standalone";
+}
+
+const { desktop, ...attributes } = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={[
+    "group/dot flex h-8 w-4.5 min-w-0 cursor-pointer items-center justify-center lg:shrink-0",
+    desktop === "inline" && "lg:size-4",
+    desktop === "standalone" && "lg:size-2.5",
+  ]}
+  {...attributes}
+>
+  <span
+    class:list={[
+      "aspect-square w-2.5 max-lg:max-w-[60%] rounded-full border border-base-content/30 bg-transparent transition-colors duration-300 group-aria-pressed/dot:border-base-content group-aria-pressed/dot:bg-base-content",
+      desktop === "inline" && "lg:size-2 lg:border-0 lg:bg-base-content/30",
+      desktop === "standalone" && "lg:border-0 lg:bg-base-content/20 lg:group-hover/dot:bg-base-content/60",
+    ]}
+  ></span>
+</button>

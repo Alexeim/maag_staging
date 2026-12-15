@@ -1,4 +1,5 @@
 ---
+import CarouselDots from "@/components/common/CarouselDots.astro";
 import { getPrimaryBadgeLabel } from "@/lib/utils/contentBadge";
 import { getRequestLocale } from "@/lib/i18n/request";
 import { INTL_LOCALE } from "@/lib/i18n/locales";
@@ -325,20 +326,11 @@ const mobilePages = chunkEntries(mobileEntries, 1);
             </div>
           </div>
 
-          {mobilePages.length > 1 && (
-            <div class="flex items-center justify-center gap-2 pt-4">
-              {mobilePages.map((_, index) => (
-                <button
-                  type="button"
-                  class="h-2.5 w-2.5 cursor-pointer rounded-full border border-base-content/30 bg-transparent transition-all duration-300 aria-[pressed=true]:border-base-content aria-[pressed=true]:bg-base-content"
-                  data-related-carousel-dot
-                  data-page-index={index}
-                  aria-label={text.showPage(index + 1)}
-                  aria-pressed={index === 0 ? "true" : "false"}
-                />
-              ))}
-            </div>
-          )}
+          <CarouselDots
+            count={mobilePages.length}
+            label={text.showPage}
+            carousel="related"
+          />
         </div>
       </div>
     </section>

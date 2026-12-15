@@ -1,0 +1,96 @@
+---
+import CarouselDot from "@/components/common/CarouselDot.astro";
+import { ChevronLeft, ChevronRight } from "@lucide/astro";
+import { getRequestLocale } from "@/lib/i18n/request";
+import { ARTICLE_TEXT } from "@/lib/i18n/article";
+
+type Props =
+  | { slides: { imageUrl: string; caption?: string }[]; preview?: false }
+  | { slides?: never; preview: true };
+
+const { slides, preview } = Astro.props;
+const text = ARTICLE_TEXT[getRequestLocale(Astro)];
+const imageClass =
+  "block w-full h-full shrink-0 snap-center snap-always object-contain object-center";
+const items = slides?.map((slide, i) => ({
+  caption: slide.caption,
+  label: text.slideN(i + 1),
+}));
+
+// The dashboard preview gets its slides from the enclosing Alpine block.
+const metadata = preview
+  ? "block.slides.map((slide, i) => ({ caption: slide.caption, label: 'Слайд ' + (i + 1) }))"
+  : "JSON.parse($el.dataset.slides)";
+---
+
+<div
+  data-slides={items && JSON.stringify(items)}
+  x-data={`{
+    current: 0,
+    items: ${metadata},
+    syncCurrent() {
+      const track = this.$refs.track;
+      if (!track.clientWidth) return;
+      const index = Math.round(track.scrollLeft / track.clientWidth);
+      this.current = Math.max(0, Math.min(this.items.length - 1, index));
+    },
+    goTo(index) {
+      const track = this.$refs.track;
+      const total = this.items.length;
+      track.scrollTo({ left: ((index + total) % total) * track.clientWidth });
+    }
+  }`}
+>
+  <div class="relative w-full h-[400px] sm:h-[460px] lg:h-[600px]">
+    <div
+      x-ref="track"
+      class="flex w-full h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth scrollbar-none [&::-webkit-scrollbar]:hidden"
+      x-on:scroll.passive="syncCurrent()"
+    >
+      {preview ? (
+        <template x-for="(slide, i) in block.slides" x-bind:key="i">
+          <img x-bind:src="slide.imageUrl" x-bind:alt="slide.caption || 'Слайд'" class={imageClass} />
+        </template>
+      ) : (
+        slides.map((slide) => (
+          <img src={slide.imageUrl} alt={slide.caption || text.slide} class={imageClass} />
+        ))
+      )}
+    </div>
+
+    <div x-cloak x-show="items.length > 1" class="hidden lg:block">
+      <button
+        type="button"
+        class="absolute top-1/2 -left-12 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900"
+        x-on:click="goTo(current - 1)"
+        aria-label={text.previousSlide}
+      >
+        <ChevronLeft class="h-6 w-6" />
+      </button>
+      <button
+        type="button"
+        class="absolute top-1/2 -right-12 -translate-y-1/2 p-2 transition cursor-pointer text-neutral-400 hover:text-neutral-900"
+        x-on:click="goTo(current + 1)"
+        aria-label={text.nextSlide}
+      >
+        <ChevronRight class="h-6 w-6" />
+      </button>
+    </div>
+  </div>
+
+  <p
+    x-show="items[current]?.caption"
+    x-text="items[current]?.caption"
+    class="text-center font-inter text-xs text-gray-500 mt-2 px-4 min-h-[1rem] wrap-anywhere"
+  ></p>
+  <div x-cloak x-show="items.length > 1" class="flex justify-center mt-2 lg:flex-wrap lg:mt-4">
+    <template x-for="(item, i) in items" x-bind:key="i">
+      <CarouselDot
+        desktop="inline"
+        x-on:click="goTo(i)"
+        x-bind:aria-label="item.label"
+        x-bind:aria-pressed="current === i ? 'true' : 'false'"
+      />
+    </template>
+  </div>
+</div>

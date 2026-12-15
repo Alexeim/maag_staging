@@ -1,0 +1,25 @@
+---
+import CarouselDot from "./CarouselDot.astro";
+
+interface Props {
+  count: number;
+  label: (page: number) => string;
+  carousel: "netlenka" | "hot-content" | "zapisnaya" | "related";
+}
+
+const { count, label, carousel } = Astro.props;
+const marker = { [`data-${carousel}-carousel-dot`]: "" };
+---
+
+{count > 1 && (
+  <div class="flex justify-center pt-2">
+    {Array.from({ length: count }, (_, index) => (
+      <CarouselDot
+        {...marker}
+        data-page-index={index}
+        aria-label={label(index + 1)}
+        aria-pressed={index === 0 ? "true" : "false"}
+      />
+    ))}
+  </div>
+)}
